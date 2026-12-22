@@ -9,217 +9,194 @@
 <meta name="referrer" content="no-referrer">
 <style>
   :root {
-    --bg: #f4f7fc;
+    --bg: #f5f7fb;
     --surface: #ffffff;
-    --ink: #1d283a;
-    --ink-soft: #5c6d88;
-    --sky: #3b9de0;
+    --ink: #1a2436;
+    --ink-soft: #64748b;
+    --muted: #64748b;
+    --line: #e8edf5;
+    --sky: #3fa0e8;
+    --sky-deep: #257dc0;
     --sky-soft: #e8f5ff;
-    --pink: #df5b8c;
+    --pink: #e45d91;
+    --pink-deep: #d1487c;
     --pink-soft: #fff0f6;
-    --gold: #f5b921;
-    --silver: #9aa8b8;
-    --bronze: #cd7f32;
-    --line: #e4eaf4;
-    --ok: #12805c;
-    --ok-soft: #e3f7ef;
-    --warn: #b4690e;
-    --warn-soft: #fff4df;
-    --danger: #c4365e;
-    --danger-soft: #ffecf2;
+    --ok: #0d8a5f;
+    --ok-bg: #e5f7f0;
+    --warn: #a6620a;
+    --warn-bg: #fff5df;
+    --bad: #c5345d;
+    --bad-bg: #ffecf2;
+    --shadow: 0 12px 32px rgba(26, 36, 54, 0.05);
     --safe-t: env(safe-area-inset-top, 0px);
     --safe-b: env(safe-area-inset-bottom, 0px);
-    --shadow: 0 10px 28px rgba(29, 40, 58, 0.06);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0; padding: 0; min-height: 100%;
     font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
-    color: var(--ink);
-    background: var(--bg);
+    background: var(--bg); color: var(--ink);
   }
-  .app {
-    max-width: 980px; margin: 0 auto; min-height: 100vh;
-    padding-top: var(--safe-t);
-    padding-bottom: calc(28px + var(--safe-b));
-  }
+  .app { max-width: 960px; margin: 0 auto; min-height: 100vh; padding-top: var(--safe-t); padding-bottom: calc(28px + var(--safe-b)); }
+  .app.hidden { display: none; }
+
   .topbar {
     position: sticky; top: 0; z-index: 30;
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 13px 16px;
-    background: rgba(255,255,255,0.9);
-    backdrop-filter: blur(12px);
+    padding: 14px 18px; background: rgba(255,255,255,0.88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     border-bottom: 1px solid var(--line);
   }
-  .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 16px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; min-width: 0; }
   .brand-dot {
-    width: 30px; height: 30px; border-radius: 9px;
-    background: linear-gradient(135deg, var(--sky), var(--pink));
-    color: #fff; display: grid; place-items: center; font-size: 14px;
+    width: 28px; height: 28px; border-radius: 9px; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--sky), var(--pink)); color: #fff;
+    display: grid; place-items: center; font-size: 13px;
   }
   .refresh-btn {
-    min-height: 38px; padding: 0 12px; border-radius: 10px;
+    height: 36px; padding: 0 12px; border-radius: 10px;
     border: 1px solid var(--line); background: #fff; color: var(--ink);
     font-weight: 700; font-size: 13px; cursor: pointer;
   }
 
-  .tabs {
-    display: flex; gap: 8px; padding: 12px 16px 4px; overflow-x: auto;
-  }
+  .tabs { display: flex; gap: 6px; padding: 14px 18px 4px; overflow-x: auto; }
   .tab {
-    flex: 1; min-width: 92px; min-height: 44px; padding: 0 12px;
-    border-radius: 12px; border: 1px solid var(--line);
-    background: #fff; color: var(--ink-soft); font-weight: 700; font-size: 13.5px;
-    cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    flex: 1; min-width: 78px; height: 42px; border: 0; border-radius: 12px;
+    background: transparent; color: var(--muted); font-weight: 700; font-size: 13.5px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
   }
-  .tab.active {
-    background: var(--ink); color: #fff; border-color: var(--ink);
-  }
+  .tab.active { background: var(--ink); color: #fff; }
   .badge {
     min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
     background: var(--pink); color: #fff; font-size: 11px; line-height: 18px; text-align: center;
   }
 
-  .content { padding: 12px 16px; }
+  .content { padding: 12px 18px; }
   .section { display: none; }
   .section.active { display: block; }
 
   .card {
-    background: var(--surface); border: 1px solid var(--line);
-    border-radius: 18px; padding: 16px; box-shadow: var(--shadow); margin-bottom: 14px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 20px;
+    padding: 18px; box-shadow: var(--shadow); margin-bottom: 14px;
   }
-  .card h2 { font-size: 17px; margin: 0 0 6px; font-weight: 800; }
-  .card h3 { font-size: 15.5px; margin: 0 0 6px; font-weight: 800; }
-  .muted { font-size: 13px; color: var(--ink-soft); line-height: 1.5; margin: 0; }
+  .card h2 { font-size: 16.5px; margin: 0 0 12px; font-weight: 800; letter-spacing: -0.01em; }
+  .card h3 { font-size: 15px; margin: 0 0 8px; font-weight: 800; }
+  .muted { font-size: 12.5px; color: var(--muted); margin: 0; line-height: 1.5; }
 
   /* KPI Grid */
-  .kpi-grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 10px; margin-bottom: 14px;
-  }
-  .kpi {
-    background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
-    padding: 14px; box-shadow: var(--shadow);
-  }
-  .kpi .lbl { font-size: 12px; color: var(--ink-soft); font-weight: 600; margin-bottom: 5px; }
-  .kpi .val { font-size: 20px; font-weight: 800; color: var(--ink); }
-  .kpi .sub { font-size: 11.5px; color: var(--sky); font-weight: 700; margin-top: 3px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+  .kpi { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px; box-shadow: var(--shadow); }
+  .kpi .lbl { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+  .kpi .val { font-size: 19px; font-weight: 800; margin-top: 5px; font-variant-numeric: tabular-nums; }
+  .kpi .sub { font-size: 11.5px; color: var(--sky); font-weight: 700; margin-top: 2px; }
 
   /* Hall of Fame */
-  .hof-card {
-    background: linear-gradient(135deg, #fffdf6 0%, #f4f8ff 50%, #fff4f8 100%);
-    border: 1.5px solid #f0e3be;
-  }
-  .hof-grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 10px; margin-top: 10px;
-  }
+  .hof-card { background: linear-gradient(140deg, #fffdf5 0%, #f5f9ff 52%, #fff3f8 100%); border-color: #efe2bc; }
+  .hof-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
   .hof-item {
-    background: #fff; border: 1px solid var(--line); border-radius: 15px;
-    padding: 13px 14px; display: flex; align-items: center; gap: 11px;
+    background: #fff; border: 1px solid var(--line); border-radius: 16px;
+    padding: 14px; display: flex; align-items: center; gap: 10px;
   }
-  .medal {
-    width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
-    font-size: 22px; flex-shrink: 0; background: #f8f9fc;
-  }
-  .hof-item.rank-1 { border-color: #f3cc63; background: #fffcf0; }
-  .hof-item.rank-2 { border-color: #cfd8e3; background: #f8fafc; }
-  .hof-item.rank-3 { border-color: #e4b487; background: #fff7ef; }
-  .hof-name { font-weight: 800; font-size: 15.5px; }
-  .hof-stat { font-size: 12.5px; color: var(--ink-soft); margin-top: 2px; }
+  .medal { font-size: 26px; line-height: 1; }
+  .hof-item.rank-1 { border-color: #f2ca5b; background: #fffcf0; }
+  .hof-item.rank-2 { border-color: #cbd5e1; background: #f8fafc; }
+  .hof-item.rank-3 { border-color: #e3b283; background: #fff8f1; }
+  .hof-name { font-weight: 800; font-size: 15px; }
+  .hof-stat { font-size: 12px; color: var(--muted); margin-top: 2px; }
 
   /* DJ Chart Card */
-  .dj-chart-card {
-    background: #fff; border: 1px solid var(--line); border-radius: 16px;
-    padding: 15px; margin-top: 10px;
-  }
-  .dj-chart-head {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-    margin-bottom: 10px;
-  }
-  .dj-name { font-size: 16.5px; font-weight: 800; }
-  .dj-role { font-size: 12px; color: var(--ink-soft); }
-  .dj-money { font-size: 18px; font-weight: 800; color: var(--pink); }
+  .dj-chart-card { border: 1px solid var(--line); border-radius: 16px; padding: 15px; margin-top: 10px; background: #fcfdff; }
+  .dj-chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .dj-name { font-size: 16px; font-weight: 800; }
+  .dj-role { font-size: 12px; color: var(--muted); }
+  .dj-money { font-size: 18px; font-weight: 800; color: var(--pink); font-variant-numeric: tabular-nums; }
 
-  .bar-track {
-    width: 100%; height: 22px; border-radius: 999px; background: #eef3fa;
-    overflow: hidden; margin-bottom: 10px; display: flex;
-  }
+  .bar-track { width: 100%; height: 18px; border-radius: 999px; background: #ebf0f7; overflow: hidden; display: flex; margin-bottom: 9px; }
   .bar-seg { height: 100%; transition: width 0.35s ease; }
-  .seg-route { background: #5fb8f5; }
+  .seg-route { background: #5eb9f5; }
   .seg-clue { background: #a89af5; }
-  .seg-gallery { background: #f592b6; }
-  .seg-voice { background: #59c9a5; }
+  .seg-gallery { background: #f48fb6; }
+  .seg-voice { background: #54c7a3; }
 
-  .legend {
-    display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--ink-soft); margin-bottom: 12px;
-  }
-  .legend i {
-    display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; vertical-align: middle;
-  }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
 
   .btn {
     min-height: 44px; padding: 0 15px; border-radius: 12px; border: 0;
-    background: var(--ink); color: #fff; font-weight: 800; font-size: 14px;
-    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    background: var(--ink); color: #fff; font-weight: 800; font-size: 13.5px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   }
   .btn.full { width: 100%; }
-  .btn.sm { min-height: 38px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+  .btn.sm { min-height: 36px; padding: 0 12px; font-size: 12.5px; border-radius: 10px; }
   .btn.primary { background: linear-gradient(135deg, var(--sky), var(--pink)); }
-  .btn.ok { background: var(--ok-soft); color: var(--ok); border: 1px solid #a6e3cb; }
-  .btn.danger { background: var(--danger-soft); color: var(--danger); border: 1px solid #f5bfd0; }
-  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn.ok { background: var(--ok-bg); color: var(--ok); }
+  .btn.danger { background: var(--bad-bg); color: var(--bad); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
   .list-item {
-    background: #f9fbff; border: 1px solid var(--line); border-radius: 13px;
-    padding: 12px; margin-top: 8px;
     display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 12px; border-radius: 14px; background: #f9fbff; border: 1px solid var(--line); margin-top: 8px;
   }
-  .chip {
-    display: inline-block; padding: 4px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
-  }
-  .chip.pending { background: var(--warn-soft); color: var(--warn); }
-  .chip.approved { background: var(--ok-soft); color: var(--ok); }
-  .chip.rejected { background: var(--danger-soft); color: var(--danger); }
+  .chip { padding: 4px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+  .chip.pending { background: var(--warn-bg); color: var(--warn); }
+  .chip.approved { background: var(--ok-bg); color: var(--ok); }
+  .chip.rejected { background: var(--bad-bg); color: var(--bad); }
 
   .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
-  .field label { font-size: 12.5px; font-weight: 700; color: var(--ink-soft); }
+  .field label { font-size: 12px; font-weight: 700; color: var(--muted); }
   .field input, .field textarea, .field select {
-    width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 11px;
-    border: 1px solid #cfd9e8; background: #fff; color: var(--ink);
+    width: 100%; min-height: 42px; padding: 9px 12px; border-radius: 11px;
+    border: 1px solid #d7e0ec; background: #fff; color: var(--ink);
     font-family: inherit; font-size: 14px;
   }
-  .field textarea { min-height: 76px; resize: vertical; }
+  .field textarea { min-height: 70px; resize: vertical; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
   .char-edit-card {
-    background: #f9fbff; border: 1px solid var(--line); border-radius: 14px; padding: 13px; margin-top: 10px;
+    background: #fcfdff; border: 1px solid var(--line); border-radius: 16px; padding: 15px; margin-top: 10px;
   }
 
   .toast {
     position: fixed; left: 50%; bottom: calc(20px + var(--safe-b));
-    transform: translateX(-50%) translateY(16px);
+    transform: translateX(-50%) translateY(14px);
     background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 999px;
     font-size: 13px; font-weight: 700; opacity: 0; pointer-events: none;
-    transition: opacity 0.2s, transform 0.2s; z-index: 90; white-space: nowrap;
+    transition: 0.2s; z-index: 90; white-space: nowrap;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
   .table-wrap { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
   th, td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: left; }
-  th { font-size: 12px; color: var(--ink-soft); font-weight: 700; }
+  th { font-size: 11.5px; color: var(--muted); font-weight: 700; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
   /* ---- 로그인 게이트 ---- */
-  .login-gate { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 18px; background: linear-gradient(160deg, #eaf5ff 0%, #f6f2ff 55%, #ffeff5 100%); overflow: auto; }
+  .login-gate {
+    position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center;
+    padding: 18px; overflow: auto;
+    background:
+      radial-gradient(ellipse at 0% 0%, #ffe1ee 0%, transparent 52%),
+      radial-gradient(ellipse at 100% 0%, #d3ecff 0%, transparent 52%),
+      linear-gradient(170deg, #ebf7ff 0%, #f9f3fc 52%, #fff0f6 100%);
+  }
   .login-gate.hidden { display: none; }
-  .login-card { width: 100%; max-width: 400px; background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 24px 20px; box-shadow: 0 20px 50px rgba(29,40,58,0.14); text-align: center; }
+  .login-card {
+    width: 100%; max-width: 400px; background: rgba(255,255,255,0.94); backdrop-filter: blur(14px);
+    border: 1px solid var(--line); border-radius: 24px; padding: 24px 20px;
+    box-shadow: 0 24px 60px rgba(26, 36, 54, 0.14); text-align: center;
+  }
   .login-card h1 { font-size: 20px; margin: 0 0 6px; }
-  .login-or { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-soft); margin: 16px 0 12px; }
+  .login-or { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin: 16px 0 12px; }
   .login-or::before, .login-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
   .login-card .field { text-align: left; }
-  .app.hidden { display: none; }
+  #loginMsg { color: var(--bad); }
+
+  @media (max-width: 640px) {
+    .hof-grid { grid-template-columns: 1fr; }
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .brand { font-size: 14.5px; }
+    #whoami { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -233,16 +210,16 @@
     <div class="field"><label for="loginEmail">이메일</label><input id="loginEmail" type="email" placeholder="atelier.select.kr@gmail.com" autocomplete="username"></div>
     <div class="field"><label for="loginPw">비밀번호</label><input id="loginPw" type="password" autocomplete="current-password"></div>
     <button class="btn full" id="emailLoginBtn">로그인</button>
-    <p class="muted" id="loginMsg" style="margin-top: 10px; color: var(--danger);"></p>
+    <p class="muted" id="loginMsg" style="margin-top: 10px;"></p>
     <p class="muted" id="loginOther" style="margin-top: 10px; display: none;"></p>
   </div>
 </div>
 
-<div class="app hidden" id="adminApp"
+<div class="app hidden" id="adminApp">
   <header class="topbar">
     <div class="brand">
       <span class="brand-dot">E</span>
-      <span>EDIT 관리자 · 정산 센터</span>
+      <span>EDIT 정산 센터</span>
     </div>
     <div class="row" style="gap:6px;justify-content:flex-end;">
       <span class="muted" id="whoami" style="font-size:12px;"></span>
@@ -252,9 +229,9 @@
   </header>
 
   <nav class="tabs">
-    <button class="tab active" data-tab="settlement">정산 · 차트</button>
-    <button class="tab" data-tab="orders">입금 승인 <span class="badge" id="pendingBadge" style="display:none;">0</span></button>
-    <button class="tab" data-tab="chars">DJ 관리</button>
+    <button class="tab active" data-tab="settlement">정산</button>
+    <button class="tab" data-tab="orders">입금 <span class="badge" id="pendingBadge" style="display:none;">0</span></button>
+    <button class="tab" data-tab="chars">DJ</button>
     <button class="tab" data-tab="settings">설정</button>
   </nav>
 
@@ -286,24 +263,24 @@
         <div class="kpi">
           <div class="lbl">입금 승인 대기</div>
           <div class="val" id="kpiPending">0건</div>
-          <div class="sub" id="kpiUserSlates">현재 보유 0개</div>
+          <div class="sub" id="kpiUserSlates">유저 보유 0개</div>
         </div>
       </div>
 
       <div class="card">
-        <h2>DJ별 정산 그래프 · 개인별 인사이트</h2>
-        <p class="muted">미정산 슬레이트 수 × <strong>1,500원</strong>으로 자동 계산됩니다. 각 그래프 아래 <strong>정산 완료</strong>를 누르면 전체 누적 실적으로 기록되고 명예의 전당에 반영돼요.</p>
+        <h2>DJ별 정산 차트</h2>
+        <p class="muted">미정산 슬레이트 수 × <strong>1,500원</strong>으로 자동 계산됩니다. 각 그래프 아래 <strong>정산 완료</strong>를 누르면 누적 실적에 기록돼요.</p>
         <div class="legend" style="margin-top:10px;margin-bottom:4px;">
-          <span><i style="background:#5fb8f5;"></i>루트 입장</span>
-          <span><i style="background:#a89af5;"></i>히든 단서</span>
-          <span><i style="background:#f592b6;"></i>비공개 컷</span>
-          <span><i style="background:#59c9a5;"></i>보이스 룸</span>
+          <span><i style="background:#5eb9f5;"></i>입장</span>
+          <span><i style="background:#a89af5;"></i>단서</span>
+          <span><i style="background:#f48fb6;"></i>비공개 컷</span>
+          <span><i style="background:#54c7a3;"></i>보이스</span>
         </div>
         <div id="djChartList"></div>
       </div>
 
       <div class="card">
-        <h2>정산 완료 전체 실적 이력</h2>
+        <h2>정산 완료 이력</h2>
         <div class="table-wrap" id="settlementHistory"></div>
       </div>
     </section>
@@ -311,7 +288,7 @@
     <!-- TAB 2: ORDERS -->
     <section class="section" id="secOrders">
       <div class="card">
-        <h2>개인 계좌 입금 확인 · 1클릭 승인</h2>
+        <h2>입금 승인</h2>
         <p class="muted">실제 입금 확인 후 <strong>승인</strong>을 누르면 유저 게임의 보유 슬레이트가 즉시 충전돼요.</p>
         <div id="orderList"></div>
       </div>
@@ -326,7 +303,7 @@
       </div>
       <div class="card">
         <div class="row" style="justify-content:space-between;">
-          <h2 style="margin:0;">등장 DJ 추가 · 수정</h2>
+          <h2 style="margin:0;">DJ 관리</h2>
           <button class="btn sm primary" id="addCharBtn">+ 새 DJ 추가</button>
         </div>
         <p class="muted" style="margin-top:6px;">여기서 수정하면 유저용 「EDIT : 너와 나의 편집점」에 바로 반영돼요.</p>
