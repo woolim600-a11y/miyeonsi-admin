@@ -26,6 +26,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 setPersistence(auth, browserLocalPersistence).catch(() => {});
+window.__miyeonsiAuth = auth;
 
 const ADMIN_EMAIL = 'atelier.select.kr@gmail.com';
 
