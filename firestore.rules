@@ -1,0 +1,298 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===== PLAYGROUND NO.17 온라인 섯다 helpers =====
+    function sdGameKeys() {
+      return ['handNo','cardCount','phase','commits','seeds','hashes','revealed','pot','currentBet','round','turnUid','turnSeq','turnStartedAt','deadlineAt','players','lastActor','lastAct','lastPaid','lastActionAt','result','startedAt'];
+    }
+    function sdZeroTier(t) {
+      return t.keys().hasOnly(['hands','agg','dec']) && t.hands == 0 && t.agg == 0 && t.dec == 0;
+    }
+    function sdTierDelta(a, b, maxHands) {
+      return a.hands is int && a.agg is int && a.dec is int
+        && a.hands >= b.hands && a.hands - b.hands <= maxHands
+        && a.agg >= b.agg && a.agg - b.agg <= 3
+        && a.dec >= b.dec && a.dec - b.dec <= 3;
+    }
+    function sdBrainUpdate(after, before) {
+      return after.totalHands == before.totalHands + 1
+        && after.aggressionIndex is int && after.aggressionIndex >= before.aggressionIndex && after.aggressionIndex - before.aggressionIndex <= 3
+        && after.aggressionSamples is int && after.aggressionSamples >= before.aggressionSamples && after.aggressionSamples - before.aggressionSamples <= 3
+        && sdTierDelta(after.tierStats.high, before.tierStats.high, 1)
+        && sdTierDelta(after.tierStats.midHigh, before.tierStats.midHigh, 1)
+        && sdTierDelta(after.tierStats.midLow, before.tierStats.midLow, 1)
+        && sdTierDelta(after.tierStats.bluffTier, before.tierStats.bluffTier, 1)
+        && after.updatedAt is int && after.updatedAt > 1766000000000 && after.updatedAt < 2500000000000;
+    }
+    function sdRoomUpdateOk(after, before, code) {
+      return after.keys().hasOnly(['code','mode','cardCount','hostUid','createdAt','updatedAt','expiresAt','status','order','players','wallets','game'])
+        && after.code == code && after.code == before.code
+        && after.mode == before.mode && after.cardCount == before.cardCount
+        && after.hostUid == before.hostUid && after.createdAt == before.createdAt
+        && after.expiresAt == before.expiresAt
+        && after.order.size() <= 3 && after.players.size() <= 3 && after.wallets.size() <= 3
+        && after.players.size() >= before.players.size() && after.wallets.size() >= before.wallets.size()
+        && after.order.size() >= before.order.size()
+        && after.updatedAt is int
+        && after.status in ['waiting','playing','closed']
+        && (after.order == before.order || (before.status == 'waiting' && after.order.hasAll(before.order) && after.order.size() == before.order.size() + 1))
+        && (after.game == before.game
+            || before.game == null
+            || (after.game is map
+                && after.game.keys().hasOnly(sdGameKeys())
+                && after.game.keys().hasAll(sdGameKeys())
+                && after.game.turnSeq is int
+                && after.game.turnSeq > before.game.turnSeq
+                && after.game.phase in ['commit','bet','peel','showdown','result']));
+    }
+    match /products/{productId} {
+      allow read, write: if true;
+    }
+    match /settings/{settingId} {
+      allow read, write: if true;
+    }
+    match /analytics/{docId} {
+      allow read, write: if true;
+    }
+    match /team_mailbox_messages/{messageId} {
+      allow read, write: if true;
+    }
+    match /akashic_tasks/{taskId} {
+      allow read, write: if true;
+    }
+    match /akashic_archive/{entryId} {
+      allow read, write: if true;
+    }
+    match /playground_records/{testId}/scores/{recordId} {
+      allow read: if testId.matches('^[a-z][a-z0-9_]{1,29}$');
+      allow create: if testId.matches('^[a-z][a-z0-9_]{1,29}$')
+        && request.resource.data.keys().hasOnly(['nick', 'value', 'detail', 'createdAt'])
+        && request.resource.data.nick is string        && request.resource.data.nick.size() >= 1
+        && request.resource.data.nick.size() <= 20
+        && request.resource.data.value is number
+        && request.resource.data.value >= 0
+        && request.resource.data.value <= 100000
+        && request.resource.data.detail is string
+        && request.resource.data.detail.size() <= 40
+        && request.resource.data.createdAt is int
+        && request.resource.data.createdAt > 1766000000000
+        && request.resource.data.createdAt < 2500000000000;
+      allow update, delete: if false;
+    }
+    match /purchase_proofs/{proofId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['nick', 'email', 'productName', 'review', 'image', 'createdAt'])
+        && request.resource.data.keys().hasAll(['nick', 'email', 'productName', 'review', 'image', 'createdAt'])
+        && request.resource.data.nick is string
+        && request.resource.data.nick.size() >= 2
+        && request.resource.data.nick.size() <= 20
+        && request.resource.data.email is string
+        && request.resource.data.email.size() <= 254
+        && request.resource.data.email.matches('^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$')
+        && request.resource.data.productName is string
+        && request.resource.data.productName.size() <= 100
+        && request.resource.data.review is string
+        && request.resource.data.review.size() >= 30
+        && request.resource.data.review.size() <= 2000
+        && request.resource.data.image is string
+        && request.resource.data.image.size() > 100
+        && request.resource.data.image.size() <= 358400
+        && request.resource.data.image.matches('^data:image/(jpeg|jpg|png|webp);base64,.*')
+        && request.resource.data.createdAt is int
+        && request.resource.data.createdAt > 1766000000000
+        && request.resource.data.createdAt < 2500000000000;
+      allow update, delete: if false;
+
+
+      match /comments/{commentId} {
+        allow read: if true;
+        allow create: if request.resource.data.keys().hasOnly(['email', 'comment', 'createdAt'])
+          && request.resource.data.keys().hasAll(['email', 'comment', 'createdAt'])
+          && request.resource.data.email is string
+          && request.resource.data.email.size() <= 254
+          && request.resource.data.email.matches('^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$')
+          && request.resource.data.comment is string
+          && request.resource.data.comment.size() >= 1
+          && request.resource.data.comment.size() <= 500
+          && request.resource.data.createdAt is int
+          && request.resource.data.createdAt > 1766000000000
+          && request.resource.data.createdAt < 2500000000000;
+        allow update, delete: if false;
+      }
+    }
+
+    // ===== PLAYGROUND NO.17 실시간 온라인 섯다 =====
+    // 1방 = 1문서(seotda_rooms/{6자리 코드}) · 단건 get/onSnapshot 만 허용(list 금지)
+    match /seotda_rooms/{roomCode} {
+      allow get: if roomCode.matches('^[A-Z0-9]{6}$');
+      allow list: if false;
+      allow create: if roomCode.matches('^[A-Z0-9]{6}$')
+        && request.resource.data.keys().hasOnly(['code','mode','cardCount','hostUid','createdAt','updatedAt','expiresAt','status','order','players','wallets','game'])
+        && request.resource.data.code == roomCode
+        && request.resource.data.mode in ['1v1','3p']
+        && request.resource.data.cardCount in [2,3]
+        && request.resource.data.status in ['waiting','playing']
+        && request.resource.data.order.size() >= 1 && request.resource.data.order.size() <= 3
+        && request.resource.data.players.size() == request.resource.data.order.size()
+        && request.resource.data.wallets.size() == request.resource.data.order.size()
+        && request.resource.data.createdAt is int && request.resource.data.updatedAt is int
+        && request.resource.data.expiresAt is int
+        && request.resource.data.expiresAt > request.time.toMillis()
+        && request.resource.data.expiresAt <= request.time.toMillis() + 7500000
+        && request.resource.data.game == null;
+      allow update: if roomCode.matches('^[A-Z0-9]{6}$')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','players','wallets','game','updatedAt','order'])
+        && sdRoomUpdateOk(request.resource.data, resource.data, roomCode);
+      allow delete: if resource.data.expiresAt < request.time.toMillis();
+    }
+    // 빠른 매칭 대기열: 모드별 문서 1개(1v1 · 3p), 트랜잭션으로 읽고 갱신
+    match /seotda_matchmaking/{mode} {
+      allow get: if mode in ['1v1','3p'];
+      allow list: if false;
+      allow create, update: if mode in ['1v1','3p']
+        && request.resource.data.keys().hasOnly(['waiters','updatedAt'])
+        && request.resource.data.waiters is map
+        && request.resource.data.waiters.size() <= 12
+        && request.resource.data.updatedAt is int;
+      allow delete: if false;
+    }
+    // 전 유저 패턴 통합 학습 AI: 초기 시드(전부 0)만 create, 이후은 1판닉 소량 양수 증가만
+    match /global_ai_brain/{docId} {
+      allow get, list: if docId == 'seotda_v1';
+      allow create: if docId == 'seotda_v1'
+        && request.resource.data.keys().hasOnly(['v','totalHands','tierStats','aggressionIndex','aggressionSamples','updatedAt'])
+        && request.resource.data.v == 1
+        && request.resource.data.totalHands == 0
+        && request.resource.data.aggressionIndex == 0
+        && request.resource.data.aggressionSamples == 0
+        && request.resource.data.updatedAt == 0
+        && request.resource.data.tierStats.keys().hasOnly(['high','midHigh','midLow','bluffTier'])
+        && sdZeroTier(request.resource.data.tierStats.high)
+        && sdZeroTier(request.resource.data.tierStats.midHigh)
+        && sdZeroTier(request.resource.data.tierStats.midLow)
+        && sdZeroTier(request.resource.data.tierStats.bluffTier);
+      allow update: if docId == 'seotda_v1'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalHands','tierStats','aggressionIndex','aggressionSamples','updatedAt'])
+        && request.resource.data.v == resource.data.v
+        && sdBrainUpdate(request.resource.data, resource.data);
+      allow delete: if false;
+    }
+
+    // ===== 팔레트 : 미연시 (EDIT : 너와 나의 편집점) =====
+    // 모든 컬렉션은 miyeonsi_* 네임스페이스로 분리되어 기존 atelier-select / PLAYGROUND 데이터와 충돌하지 않음
+    function miyeonsiAdmin() {
+      return request.auth != null && request.auth.token.get('email', '') == 'atelier.select.kr@gmail.com';
+    }
+    function miyeonsiSignedIn() {
+      return request.auth != null;
+    }
+    function miyeonsiUnlockKeysOk(newUnlocks) {
+      return newUnlocks is map
+        && newUnlocks.keys().hasOnly(['routes', 'clues', 'gallery', 'voices'])
+        && newUnlocks.keys().hasAll(['routes', 'clues', 'gallery', 'voices'])
+        && newUnlocks.routes is map
+        && newUnlocks.clues is map
+        && newUnlocks.gallery is map
+        && newUnlocks.voices is map;
+    }
+    function miyeonsiUnlockSuperset(after, before) {
+      return after.routes.keys().hasAll(before.routes.keys())
+        && after.clues.keys().hasAll(before.clues.keys())
+        && after.gallery.keys().hasAll(before.gallery.keys())
+        && after.voices.keys().hasAll(before.voices.keys());
+    }
+
+    // 설정 (공개 읽기 / 관리자만 쓰기)
+    match /miyeonsi_settings/{docId} {
+      allow read: if true;
+      allow write: if miyeonsiAdmin();
+    }
+
+    // DJ 캐릭터 (공개 읽기 / 관리자만 쓰기)
+    match /miyeonsi_chars/{charId} {
+      allow read: if true;
+      allow write: if miyeonsiAdmin();
+    }
+
+    // 유저 상태 (익명 로그인 uid 기반 · 본인만 읽기/쓰기, 잔액 증가는 관리자만)
+    match /miyeonsi_users/{uid} {
+      allow get: if miyeonsiAdmin() || (miyeonsiSignedIn() && request.auth.uid == uid);
+      allow list: if miyeonsiAdmin();
+      allow create: if miyeonsiSignedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['slates','baseSlates','unlocks','progress','createdAt','updatedAt'])
+        && request.resource.data.keys().hasAll(['slates','baseSlates','unlocks','progress','createdAt','updatedAt'])
+        && request.resource.data.slates is int
+        && request.resource.data.slates == 3
+        && request.resource.data.baseSlates == 3
+        && miyeonsiUnlockKeysOk(request.resource.data.unlocks)
+        && request.resource.data.unlocks.routes.size() == 0
+        && request.resource.data.unlocks.clues.size() == 0
+        && request.resource.data.unlocks.gallery.size() == 0
+        && request.resource.data.unlocks.voices.size() == 0
+        && request.resource.data.progress is map
+        && request.resource.data.createdAt is int
+        && request.resource.data.createdAt > 1766000000000 && request.resource.data.createdAt < 2500000000000
+        && request.resource.data.updatedAt is int;
+      allow update: if miyeonsiAdmin() || (
+        miyeonsiSignedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['slates','unlocks','progress','updatedAt'])
+        && request.resource.data.slates is int
+        && request.resource.data.slates >= 0
+        && request.resource.data.slates <= resource.data.slates
+        && request.resource.data.baseSlates == resource.data.baseSlates
+        && request.resource.data.createdAt == resource.data.createdAt
+        && miyeonsiUnlockKeysOk(request.resource.data.unlocks)
+        && miyeonsiUnlockSuperset(request.resource.data.unlocks, resource.data.unlocks)
+        && request.resource.data.progress is map
+        && request.resource.data.updatedAt is int
+      );
+      allow delete: if miyeonsiAdmin();
+    }
+
+    // 슬레이트 소모 기록 (본인 생성 · 관리자만 수정/삭제[정산 처리])
+    match /miyeonsi_spend_logs/{logId} {
+      allow get: if miyeonsiAdmin() || (miyeonsiSignedIn() && resource.data.uid == request.auth.uid);
+      allow list: if miyeonsiAdmin() || (miyeonsiSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if miyeonsiSignedIn()
+        && request.resource.data.keys().hasOnly(['uid','charId','charName','category','itemTitle','slates','settled','settlementId','createdAt'])
+        && request.resource.data.keys().hasAll(['uid','charId','charName','category','itemTitle','slates','settled','settlementId','createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.charId is string && request.resource.data.charId.size() >= 1 && request.resource.data.charId.size() <= 80
+        && request.resource.data.charName is string && request.resource.data.charName.size() >= 1 && request.resource.data.charName.size() <= 60
+        && request.resource.data.category in ['route','clue','gallery','voice']
+        && request.resource.data.itemTitle is string && request.resource.data.itemTitle.size() >= 1 && request.resource.data.itemTitle.size() <= 160
+        && request.resource.data.slates is int && request.resource.data.slates >= 1 && request.resource.data.slates <= 10
+        && request.resource.data.settled == false
+        && request.resource.data.settlementId == null
+        && request.resource.data.createdAt is int
+        && request.resource.data.createdAt > 1766000000000 && request.resource.data.createdAt < 2500000000000
+        && get(/databases/$(database)/documents/miyeonsi_users/$(request.auth.uid)).data.slates >= request.resource.data.slates;
+      allow update, delete: if miyeonsiAdmin();
+    }
+
+    // 정산 기록 (관리자 전용)
+    match /miyeonsi_settlements/{settlementId} {
+      allow read, write: if miyeonsiAdmin();
+    }
+
+    // 슬레이트 충전(개인 계좌 입금) 요청 (본인 생성/조회 · 승인/거절은 관리자만)
+    match /miyeonsi_orders/{orderId} {
+      allow get: if miyeonsiAdmin() || (miyeonsiSignedIn() && resource.data.uid == request.auth.uid);
+      allow list: if miyeonsiAdmin() || (miyeonsiSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if miyeonsiSignedIn()
+        && request.resource.data.keys().hasOnly(['uid','depositor','count','price','status','createdAt'])
+        && request.resource.data.keys().hasAll(['uid','depositor','count','price','status','createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.depositor is string
+        && request.resource.data.depositor.size() >= 1 && request.resource.data.depositor.size() <= 40
+        && request.resource.data.status == 'pending'
+        && ((request.resource.data.count == 1 && request.resource.data.price == 2200)
+            || (request.resource.data.count == 5 && request.resource.data.price == 10000)
+            || (request.resource.data.count == 10 && request.resource.data.price == 20000))
+        && request.resource.data.createdAt is int
+        && request.resource.data.createdAt > 1766000000000 && request.resource.data.createdAt < 2500000000000;
+      allow update, delete: if miyeonsiAdmin();
+    }
+  }
+}
