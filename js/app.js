@@ -26,9 +26,19 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 setPersistence(auth, browserLocalPersistence).catch(() => {});
-window.__miyeonsiAuth = auth;
 
 const ADMIN_EMAIL = 'atelier.select.kr@gmail.com';
+/* Google 제공업체로 로그인한 업무계정은 ID 토큰에 email 클레임이 없어 uid로도 관리자 판정 */
+const ADMIN_UIDS = ['pC6oJL4JpHgakGgHDCCfXm5r0f22'];
+function userDisplayEmail(user) {
+  if (!user) return '';
+  return user.email || (user.providerData && user.providerData[0] && user.providerData[0].email) || '';
+}
+function isAdminUser(user) {
+  if (!user) return false;
+  const email = (user.email || '').toLowerCase();
+  return email === ADMIN_EMAIL || ADMIN_UIDS.includes(user.uid);
+}
 
 /* ---------- 데이터 상태 ---------- */
 let currentUser = null;
@@ -523,7 +533,7 @@ function showGate(msg) {
 function showApp(user) {
   $('loginGate').classList.add('hidden');
   $('adminApp').classList.remove('hidden');
-  $('whoami').textContent = user.email || '';
+  $('whoami').textContent = userDisplayEmail(user) || user.uid;
 }
 
 $('googleLoginBtn').onclick = async () => {
@@ -585,10 +595,9 @@ onAuthStateChanged(auth, async (user) => {
     showGate();
     return;
   }
-  const email = (user.email || '').toLowerCase();
-  if (email !== ADMIN_EMAIL) {
+  if (!isAdminUser(user)) {
     currentUser = null;
-    showGate(`현재 로그인: ${user.email || '(이메일 없음)'} — 관리자 계정(${ADMIN_EMAIL})이 아니에요.`);
+    showGate(`현재 로그인: ${userDisplayEmail(user) || user.uid} — 관리자 계정(${ADMIN_EMAIL})이 아니에요.`);
     const other = $('loginOther');
     other.style.display = 'block';
     other.innerHTML = '';

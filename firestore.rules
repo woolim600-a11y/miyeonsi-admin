@@ -182,7 +182,10 @@ service cloud.firestore {
     // ===== 팔레트 : 미연시 (EDIT : 너와 나의 편집점) =====
     // 모든 컬렉션은 miyeonsi_* 네임스페이스로 분리되어 기존 atelier-select / PLAYGROUND 데이터와 충돌하지 않음
     function miyeonsiAdmin() {
-      return request.auth != null && request.auth.token.get('email', '') == 'atelier.select.kr@gmail.com';
+      return request.auth != null && (
+        request.auth.token.get('email', '') == 'atelier.select.kr@gmail.com'
+        || request.auth.uid == 'pC6oJL4JpHgakGgHDCCfXm5r0f22'
+      );
     }
     function miyeonsiSignedIn() {
       return request.auth != null;
