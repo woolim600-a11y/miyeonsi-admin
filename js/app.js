@@ -528,6 +528,8 @@ function showApp(user) {
 $('googleLoginBtn').onclick = async () => {
   $('loginMsg').textContent = '';
   const provider = new GoogleAuthProvider();
+  provider.addScope('email');
+  provider.addScope('profile');
   provider.setCustomParameters({ prompt: 'select_account' });
   try {
     await signInWithPopup(auth, provider);
