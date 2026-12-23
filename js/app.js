@@ -489,7 +489,7 @@ function renderChars() {
   const el = $('charList'); el.innerHTML = '';
   (dash.chars || []).forEach((c, i) => {
     const card = document.createElement('div');
-    card.className = 'char-edit-card';
+    card.className = 'char-form-card';
     card.innerHTML = `
       <div class="row" style="justify-content:space-between;margin-bottom:8px;">
         <strong>#${i + 1} ${esc(c.name)}</strong>
