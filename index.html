@@ -102,6 +102,8 @@
   .hof-item.rank-3 { border-color: #e3b283; background: #fff8f1; }
   .hof-name { font-weight: 800; font-size: 15px; }
   .hof-stat { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .hof-adj { color: var(--pink-deep); font-weight: 800; }
+  .kpi-adj-note { color: var(--muted); font-weight: 600; }
 
   /* DJ Chart Card */
   .dj-chart-card { border: 1px solid var(--line); border-radius: 16px; padding: 15px; margin-top: 10px; background: #fcfdff; }
@@ -235,6 +237,8 @@
   .adj-form { margin-top: 14px; }
   .adj-type-add { background: var(--ok-bg); color: var(--ok); }
   .adj-type-sub { background: var(--bad-bg); color: var(--bad); }
+  .adj-target-dj { background: var(--sky-soft); color: var(--sky-deep); }
+  .adj-target-all { background: #eef1f6; color: var(--muted); }
   .adj-amt-add { color: var(--ok); font-weight: 800; }
   .adj-amt-sub { color: var(--bad); font-weight: 800; }
   @media (max-width: 640px) {
@@ -290,7 +294,7 @@
     <section class="section active" id="secSettlement">
       <div class="card hof-card">
         <h2>명예의 전당 · 전체 실적 TOP 3</h2>
-        <p class="muted">정산 완료 처리된 누적 실적 기준 상위 3명이에요.</p>
+        <p class="muted">정산 완료 처리된 누적 실적과 대상 DJ 지정 수동 조정을 반영한 상위 3명이에요.</p>
         <div class="hof-grid" id="hofGrid"></div>
       </div>
 
@@ -319,13 +323,14 @@
 
       <div class="card" id="settlementAdjCard">
         <h2>정산금 수동 조정</h2>
-        <p class="muted">자동 집계 정산금에 관리자가 직접 <strong>+ 추가</strong> / <strong>- 차감</strong>을 반영해요. 최종 정산금은 실시간으로 다시 계산돼요.</p>
+        <p class="muted">자동 집계 정산금에 관리자가 직접 <strong>+ 추가</strong> / <strong>- 차감</strong>을 반영해요. <strong>대상</strong>을 고르면 해당 DJ의 <strong>명예의 전당 · 누적 실적</strong>과 <strong>누적 정산 완료</strong> KPI 금액에도 함께 반영되고, <strong>전체(공통)</strong>은 누적 정산 완료 KPI 금액에만 반영돼요. 삭제하면 전부 즉시 원복돼요.</p>
         <div class="adj-summary">
           <div class="adj-box"><div class="lbl">자동 집계 정산금</div><div class="val" id="adjBase">0원</div><div class="muted" style="font-size:11.5px;margin-top:2px;">미정산 슬레이트 기준</div></div>
           <div class="adj-box"><div class="lbl">수동 조정 합계</div><div class="val" id="adjManual">0원</div><div class="muted" style="font-size:11.5px;margin-top:2px;" id="adjCountNote">0건</div></div>
           <div class="adj-box final"><div class="lbl">최종 정산금</div><div class="val" id="adjFinal">0원</div><div class="muted" style="font-size:11.5px;margin-top:2px;">자동 집계 + 수동 조정</div></div>
         </div>
         <div class="adj-form">
+          <div class="field"><label for="adjTarget">대상</label><select id="adjTarget"></select></div>
           <div class="field"><label for="adjAmount">금액 (원 · 숫자만)</label><input id="adjAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 50000"></div>
           <div class="field"><label for="adjReason">사유 / 메모</label><input id="adjReason" type="text" maxlength="80" placeholder="예: 정산 보너스, 환불 차감"></div>
           <div class="row">
@@ -472,6 +477,6 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="js/app.js?v=geukya8"></script>
+<script type="module" src="js/app.js?v=geukya9"></script>
 </body>
 </html>

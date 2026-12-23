@@ -62,6 +62,11 @@ let activeTab = 'settlement';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 const fmt = n => Number(n || 0).toLocaleString('ko-KR');
+/* 금액 조정을 정산 단가로 환산한 참고 개수(소수 허용, 정수 개수는 건드리지 않음) */
+const adjSlateEq = (amount, unitPrice) => {
+  const v = Number(amount || 0) / Math.max(1, Number(unitPrice || SETTLE_UNIT_PRICE));
+  return (v > 0 ? '+' : '') + Number(v.toFixed(2)) + '개';
+};
 const fmtTime = ms => {
   if (!ms) return '';
   try { return new Date(Number(ms)).toLocaleString('ko-KR'); } catch { return String(ms); }
@@ -134,17 +139,46 @@ async function loadData() {
     settledMap[cid].amount += Number(s.amount || 0);
   }
 
+  /* 수동 정산금 조정 (miyeonsi_settings/global.settlementAdjustments) */
+  const adjustments = (Array.isArray(settings.settlementAdjustments) ? settings.settlementAdjustments : [])
+    .map(a => ({
+      id: String(a.id || ''),
+      type: a.type === 'sub' ? 'sub' : 'add',
+      amount: Math.max(0, Number(a.amount || 0)),
+      reason: String(a.reason || ''),
+      createdAt: Number(a.createdAt || 0),
+      createdBy: String(a.createdBy || ''),
+      /* 대상: targetDjId가 있으면 해당 DJ(명예의 전당 + KPI), 없으면 전체(공통)·KPI만 (기존 항목은 targetDjId 없음 → 전체로 하위 호환) */
+      targetDjId: a.targetDjId ? String(a.targetDjId) : null,
+      targetDjName: a.targetDjName ? String(a.targetDjName) : null
+    }))
+    .filter(a => a.id && a.amount > 0)
+    .sort((a, b) => (b.createdAt - a.createdAt));
+
+  /* 대상별 조정 합계 — 특정 DJ 조정은 그 DJ 누적 금액에도, 전체(공통)는 누적 정산 완료 KPI에만 반영 */
+  const adjDelta = a => (a.type === 'sub' ? -a.amount : a.amount);
+  const adjustmentByDj = {};
+  let adjustmentAllSum = 0;
+  for (const a of adjustments) {
+    if (a.targetDjId) adjustmentByDj[a.targetDjId] = (adjustmentByDj[a.targetDjId] || 0) + adjDelta(a);
+    else adjustmentAllSum += adjDelta(a);
+  }
+  const adjustmentTotal = adjustments.reduce((sum, a) => sum + adjDelta(a), 0);
+  const adjByChar = cid => adjustmentByDj[cid] || 0;
+
   const djStats = [];
   const seen = new Set();
   for (const c of chars) {
     const cid = c.id; seen.add(cid);
     const u = unsettledMap[cid] || { total: 0, route: 0, clue: 0, gallery: 0, voice: 0 };
     const s = settledMap[cid] || { slates: 0, amount: 0 };
+    const djAdj = adjByChar(cid);
     djStats.push({
       charId: cid, name: c.name, role: c.role || '',
       unsettledSlates: u.total, unsettledAmount: u.total * unitPrice,
       breakdown: { route: u.route, clue: u.clue, gallery: u.gallery, voice: u.voice },
       settledSlates: s.slates, settledAmount: s.amount,
+      settledAmountAdjusted: Math.max(0, s.amount + djAdj), settledAdjustment: djAdj,
       grandSlates: u.total + s.slates
     });
   }
@@ -153,24 +187,52 @@ async function loadData() {
     seen.add(cid);
     const u = unsettledMap[cid];
     const s = settledMap[cid] || { slates: 0, amount: 0 };
+    const djAdj = adjByChar(cid);
     djStats.push({
       charId: cid, name: u.char_name || cid, role: '(삭제된 DJ)',
       unsettledSlates: u.total, unsettledAmount: u.total * unitPrice,
       breakdown: { route: u.route, clue: u.clue, gallery: u.gallery, voice: u.voice },
       settledSlates: s.slates, settledAmount: s.amount,
+      settledAmountAdjusted: Math.max(0, s.amount + djAdj), settledAdjustment: djAdj,
       grandSlates: u.total + s.slates
     });
   }
 
-  const hallOfFame = Object.keys(settledMap)
-    .map(cid => ({ charId: cid, name: settledMap[cid].char_name, slates: settledMap[cid].slates, amount: settledMap[cid].amount }))
-    .filter(h => h.slates > 0)
+  /* 명예의 전당 · 전체 실적 TOP 3 — 정산 완료 누적 금액 + 대상 DJ 지정 수동 조정 반영(0원 하한 클램프) 후 자동 재정렬 */
+  const charNameById = {};
+  for (const c of chars) charNameById[c.id] = c.name;
+  const adjTargetNameById = {};
+  for (const a of adjustments) {
+    if (a.targetDjId && a.targetDjName && !adjTargetNameById[a.targetDjId]) adjTargetNameById[a.targetDjId] = a.targetDjName;
+  }
+  const hallIds = new Set([...Object.keys(settledMap), ...Object.keys(adjustmentByDj)]);
+  const hallOfFame = [...hallIds]
+    .map(cid => {
+      const base = settledMap[cid] || { slates: 0, amount: 0 };
+      const delta = adjByChar(cid);
+      const raw = base.amount + delta;
+      return {
+        charId: cid,
+        name: base.char_name || charNameById[cid] || adjTargetNameById[cid] || cid,
+        slates: base.slates || 0,
+        amount: Math.max(0, raw),
+        baseAmount: base.amount,
+        adjustment: delta,
+        clamped: raw < 0
+      };
+    })
+    .filter(h => h.slates > 0 || h.amount > 0 || h.adjustment !== 0)
     .sort((a, b) => (b.amount - a.amount) || (b.slates - a.slates) || String(a.name).localeCompare(String(b.name)))
     .slice(0, 3);
 
   const totalUnsettled = djStats.reduce((a, d) => a + d.unsettledSlates, 0);
   const totalSettled = djStats.reduce((a, d) => a + d.settledSlates, 0);
   const totalSettledAmount = djStats.reduce((a, d) => a + d.settledAmount, 0);
+  /* 누적 정산 완료 KPI 금액(수동 조정 반영) — DJ별 0원 하한 클램프 금액 합 + 전체(공통) 조정, 0원 하한 */
+  const totalSettledAmountAdjusted = Math.max(0,
+    [...new Set([...Object.keys(settledMap), ...Object.keys(adjustmentByDj)])]
+      .reduce((sum, cid) => sum + Math.max(0, Number(settledMap[cid]?.amount || 0) + adjByChar(cid)), 0) + adjustmentAllSum
+  );
 
   /* ---------- 실시간 플레이 통계 (progress.meta · unlocks 집계) ---------- */
   const stats = {
@@ -217,19 +279,6 @@ async function loadData() {
   const approvedRevenue = approvedOrders.reduce((a, o) => a + Number(o.price || 0), 0);
   const approvedSlates = approvedOrders.reduce((a, o) => a + Number(o.count || 0), 0);
 
-  /* 수동 정산금 조정 (miyeonsi_settings/global.settlementAdjustments) */
-  const adjustments = (Array.isArray(settings.settlementAdjustments) ? settings.settlementAdjustments : [])
-    .map(a => ({
-      id: String(a.id || ''),
-      type: a.type === 'sub' ? 'sub' : 'add',
-      amount: Math.max(0, Number(a.amount || 0)),
-      reason: String(a.reason || ''),
-      createdAt: Number(a.createdAt || 0),
-      createdBy: String(a.createdBy || '')
-    }))
-    .filter(a => a.id && a.amount > 0)
-    .sort((a, b) => (b.createdAt - a.createdAt));
-
   dash = {
     unitPrice,
     adjustments,
@@ -251,7 +300,9 @@ async function loadData() {
       unsettledSlates: totalUnsettled,
       unsettledAmount: totalUnsettled * unitPrice,
       settledSlates: totalSettled,
-      settledAmount: totalSettledAmount,
+      settledAmount: totalSettledAmountAdjusted,
+      settledAmountBase: totalSettledAmount,
+      settledAdjustment: adjustmentTotal,
       pendingOrders: orders.filter(o => o.status === 'pending').length
     }
   };
@@ -301,10 +352,19 @@ function renderAll() {
 
 function renderSettlement() {
   const t = dash.totals || {};
+  const unitPrice = Number(dash.unitPrice || SETTLE_UNIT_PRICE);
   $('kpiUnsettledSlates').textContent = `${fmt(t.unsettledSlates)}개`;
   $('kpiUnsettledAmount').textContent = `${fmt(t.unsettledAmount)}원`;
   $('kpiSettledSlates').textContent = `${fmt(t.settledSlates)}개`;
-  $('kpiSettledAmount').textContent = `${fmt(t.settledAmount)}원`;
+  const settledAdj = Number(t.settledAdjustment || 0);
+  $('kpiSettledSlates').title = settledAdj
+    ? `정산 완료 슬레이트 수는 그대로예요. 금액에 수동 조정 ${settledAdj > 0 ? '+' : ''}${fmt(settledAdj)}원(단가 환산 ${adjSlateEq(settledAdj, unitPrice)})이 반영돼요.`
+    : '';
+  if (settledAdj) {
+    $('kpiSettledAmount').innerHTML = `${fmt(t.settledAmount)}원 <span class="kpi-adj-note">자동 ${fmt(t.settledAmountBase)}원 · 조정 ${settledAdj > 0 ? '+' : ''}${fmt(settledAdj)}원</span>`;
+  } else {
+    $('kpiSettledAmount').textContent = `${fmt(t.settledAmount)}원`;
+  }
   $('kpiPending').textContent = `${fmt(t.pendingOrders)}건`;
   $('kpiUserSlates').textContent = `유저 보유 ${fmt(dash.userSlates)}개`;
 
@@ -317,7 +377,10 @@ function renderSettlement() {
     hofEl.innerHTML = [0, 1, 2].map(i => {
       const h = hall[i];
       if (!h) return `<div class="hof-item"><div class="medal">${medals[i]}</div><div><div class="hof-name" style="color:var(--ink-soft);">공석</div><div class="hof-stat">정산 완료 집계 대기</div></div></div>`;
-      return `<div class="hof-item rank-${i + 1}"><div class="medal">${medals[i]}</div><div><div class="hof-name">${esc(h.name)}</div><div class="hof-stat">${fmt(h.slates)}개 · ${fmt(h.amount)}원</div></div></div>`;
+      const adjNote = h.adjustment
+        ? ` <span class="hof-adj">${h.adjustment > 0 ? '+' : ''}${fmt(h.adjustment)}원 조정${h.clamped ? ' · 0원 하한' : ''}</span>`
+        : '';
+      return `<div class="hof-item rank-${i + 1}"><div class="medal">${medals[i]}</div><div><div class="hof-name">${esc(h.name)}</div><div class="hof-stat">${fmt(h.slates)}개 · ${fmt(h.amount)}원${adjNote}</div></div></div>`;
     }).join('');
   }
 
@@ -341,7 +404,7 @@ function renderSettlement() {
       <div class="dj-chart-head">
         <div>
           <div class="dj-name">${esc(d.name)}</div>
-          <div class="dj-role">${esc(d.role || '')} · 누적 정산 완료 ${fmt(d.settledSlates)}개 (${fmt(d.settledAmount)}원)</div>
+          <div class="dj-role">${esc(d.role || '')} · 누적 정산 완료 ${fmt(d.settledSlates)}개 (${fmt(d.settledAmountAdjusted)}원${d.settledAdjustment ? ` · 수동 조정 ${d.settledAdjustment > 0 ? '+' : ''}${fmt(d.settledAdjustment)}원` : ''})</div>
         </div>
         <div style="text-align:right;">
           <div class="dj-money">${fmt(d.unsettledAmount)}원</div>
@@ -400,17 +463,38 @@ function renderSettlement() {
 function adjustmentSum(list) {
   return (list || []).reduce((a, x) => a + (x.type === 'sub' ? -x.amount : x.amount), 0);
 }
+function adjTargetLabel(a) {
+  if (!a.targetDjId) return '전체(공통)';
+  const c = (dash.chars || []).find(x => x.id === a.targetDjId);
+  return c ? c.name : (a.targetDjName || a.targetDjId);
+}
+function renderAdjTargetSelect() {
+  const sel = $('adjTarget');
+  if (!sel) return;
+  const prev = sel.value;
+  const chars = dash.chars || [];
+  sel.innerHTML = [
+    '<option value="all">전체(공통) · 누적 정산 완료 KPI에만 반영</option>',
+    ...chars.map(c => `<option value="${esc(c.id)}">${esc(c.name)} · 누적 정산 완료 KPI + 명예의 전당 반영</option>`)
+  ].join('');
+  const valid = prev && (prev === 'all' || chars.some(c => c.id === prev));
+  /* 기본값: 등록된 첫 번째 DJ (없으면 전체(공통)) */
+  sel.value = valid ? prev : (chars.length ? chars[0].id : 'all');
+}
 function renderAdjustments() {
+  renderAdjTargetSelect();
   const base = Number(dash.totals?.unsettledAmount || 0);
   const list = dash.adjustments || [];
   const manual = adjustmentSum(list);
   const finalAmt = base + manual;
+  const unit = Number(dash.unitPrice || SETTLE_UNIT_PRICE);
   const elBase = $('adjBase'), elMan = $('adjManual'), elFin = $('adjFinal'), elCnt = $('adjCountNote');
   if (!elBase) return;
   elBase.textContent = `${fmt(base)}원`;
   elMan.textContent = `${manual > 0 ? '+' : ''}${fmt(manual)}원`;
   elMan.className = 'val' + (manual > 0 ? ' pos' : manual < 0 ? ' neg' : '');
-  elCnt.textContent = `추가 ${list.filter(x => x.type === 'add').length}건 · 차감 ${list.filter(x => x.type === 'sub').length}건 · 총 ${list.length}건`;
+  elCnt.textContent = `추가 ${list.filter(x => x.type === 'add').length}건 · 차감 ${list.filter(x => x.type === 'sub').length}건 · 총 ${list.length}건` +
+    (manual !== 0 ? ` · 단가 환산 ${adjSlateEq(manual, unit)}` : '');
   elFin.textContent = `${finalAmt < 0 ? '-' : ''}${fmt(Math.abs(finalAmt))}원`;
 
   const logEl = $('adjLogList');
@@ -421,10 +505,13 @@ function renderAdjustments() {
   }
   logEl.innerHTML = `
     <table>
-      <thead><tr><th>일시</th><th>구분</th><th class="num">금액</th><th>사유</th><th></th></tr></thead>
+      <thead><tr><th>일시</th><th>대상</th><th>구분</th><th class="num">금액</th><th>사유</th><th></th></tr></thead>
       <tbody>
         ${list.map(a => `<tr>
           <td>${esc(fmtTime(a.createdAt))}</td>
+          <td>${a.targetDjId
+            ? `<span class="chip adj-target-dj" title="누적 정산 완료 KPI + 명예의 전당 반영">${esc(adjTargetLabel(a))}</span>`
+            : '<span class="chip adj-target-all" title="누적 정산 완료 KPI에만 반영">전체(공통)</span>'}</td>
           <td><span class="chip ${a.type === 'add' ? 'adj-type-add' : 'adj-type-sub'}">${a.type === 'add' ? '추가' : '차감'}</span></td>
           <td class="num ${a.type === 'add' ? 'adj-amt-add' : 'adj-amt-sub'}">${a.type === 'add' ? '+' : '-'}${fmt(a.amount)}원</td>
           <td>${esc(a.reason || '-')}</td>
@@ -453,10 +540,15 @@ async function addAdjustment(sign) {
   const reason = String($('adjReason').value || '').trim();
   if (!raw || !Number.isFinite(amount) || amount <= 0) { toast('1원 이상의 금액을 숫자로 입력해 주세요.'); return; }
   if (amount > 1000000000) { toast('1회 조정 금액은 10억원 이하로 입력해 주세요.'); return; }
+  const targetVal = $('adjTarget')?.value || 'all';
+  const targetChar = (dash.chars || []).find(c => c.id === targetVal) || null;
+  const targetDjId = targetChar ? targetChar.id : null;
+  const targetDjName = targetChar ? targetChar.name : null;
+  const targetLabel = targetChar ? targetChar.name : '전체(공통)';
   const list = [...(dash.adjustments || [])];
   const base = Number(dash.totals?.unsettledAmount || 0);
   const after = base + adjustmentSum(list) + (sign === 'sub' ? -amount : amount);
-  if (amount >= 1000000 && !confirm(`금액이 큽니다: ${sign === 'sub' ? '-' : '+'}${fmt(amount)}원\n사유: ${reason || '(없음)'}\n최종 정산금: ${fmt(after)}원\n계속할까요?`)) return;
+  if (amount >= 1000000 && !confirm(`금액이 큽니다: ${sign === 'sub' ? '-' : '+'}${fmt(amount)}원\n대상: ${targetLabel}\n사유: ${reason || '(없음)'}\n최종 정산금: ${fmt(after)}원\n계속할까요?`)) return;
   if (after < 0 && !confirm(`최종 정산금이 음수가 돼요 (${fmt(after)}원).\n그래도 ${sign === 'sub' ? '차감' : '추가'}할까요?`)) return;
   list.unshift({
     id: 'adj_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
@@ -464,7 +556,9 @@ async function addAdjustment(sign) {
     amount,
     reason: reason.slice(0, 80),
     createdAt: Date.now(),
-    createdBy: currentUser?.email || ADMIN_EMAIL
+    createdBy: currentUser?.email || ADMIN_EMAIL,
+    targetDjId,
+    targetDjName
   });
   try {
     await saveAdjustments(list, `${sign === 'sub' ? '차감' : '추가'} ${fmt(amount)}원을 반영했어요.`);
@@ -479,7 +573,7 @@ async function addAdjustment(sign) {
 async function deleteAdjustment(id) {
   const list = (dash.adjustments || []).filter(a => a.id !== id);
   if (list.length === (dash.adjustments || []).length) return;
-  if (!confirm('이 조정 항목을 삭제할까요? 합계가 즉시 다시 계산돼요.')) return;
+  if (!confirm('이 조정 항목을 삭제할까요? 최종 정산금 · 누적 정산 완료 · 명예의 전당이 즉시 다시 계산돼요.')) return;
   try {
     await saveAdjustments(list, '조정 항목을 삭제했어요.');
   } catch (e) {
