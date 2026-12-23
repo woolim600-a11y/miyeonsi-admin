@@ -223,7 +223,22 @@
   .fb-kpi-grid .kpi .val.ok { color: var(--ok); }
   .fb-tip { font-size: 11.5px; color: var(--muted); margin: 4px 0 0; }
 
+  /* ---- 정산금 수동 조정 ---- */
+  .adj-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+  .adj-box { border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: #f9fbff; }
+  .adj-box .lbl { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+  .adj-box .val { font-size: 18px; font-weight: 800; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .adj-box.final { background: linear-gradient(140deg, #f0f9ff, #fff0f6); border-color: #e8cfe0; }
+  .adj-box.final .val { color: var(--pink-deep); }
+  .adj-box .val.pos { color: var(--ok); }
+  .adj-box .val.neg { color: var(--bad); }
+  .adj-form { margin-top: 14px; }
+  .adj-type-add { background: var(--ok-bg); color: var(--ok); }
+  .adj-type-sub { background: var(--bad-bg); color: var(--bad); }
+  .adj-amt-add { color: var(--ok); font-weight: 800; }
+  .adj-amt-sub { color: var(--bad); font-weight: 800; }
   @media (max-width: 640px) {
+    .adj-summary { grid-template-columns: 1fr; }
     .fb-kpi-grid { grid-template-columns: 1fr 1fr; }
     .hof-grid { grid-template-columns: 1fr; }
     .kpi-grid { grid-template-columns: repeat(2, 1fr); }
@@ -300,6 +315,25 @@
           <div class="val" id="kpiPending">0건</div>
           <div class="sub" id="kpiUserSlates">유저 보유 0개</div>
         </div>
+      </div>
+
+      <div class="card" id="settlementAdjCard">
+        <h2>정산금 수동 조정</h2>
+        <p class="muted">자동 집계 정산금에 관리자가 직접 <strong>+ 추가</strong> / <strong>- 차감</strong>을 반영해요. 최종 정산금은 실시간으로 다시 계산돼요.</p>
+        <div class="adj-summary">
+          <div class="adj-box"><div class="lbl">자동 집계 정산금</div><div class="val" id="adjBase">0원</div><div class="muted" style="font-size:11.5px;margin-top:2px;">미정산 슬레이트 기준</div></div>
+          <div class="adj-box"><div class="lbl">수동 조정 합계</div><div class="val" id="adjManual">0원</div><div class="muted" style="font-size:11.5px;margin-top:2px;" id="adjCountNote">0건</div></div>
+          <div class="adj-box final"><div class="lbl">최종 정산금</div><div class="val" id="adjFinal">0원</div><div class="muted" style="font-size:11.5px;margin-top:2px;">자동 집계 + 수동 조정</div></div>
+        </div>
+        <div class="adj-form">
+          <div class="field"><label for="adjAmount">금액 (원 · 숫자만)</label><input id="adjAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 50000"></div>
+          <div class="field"><label for="adjReason">사유 / 메모</label><input id="adjReason" type="text" maxlength="80" placeholder="예: 정산 보너스, 환불 차감"></div>
+          <div class="row">
+            <button class="btn ok sm" id="adjAddBtn" type="button">+ 추가</button>
+            <button class="btn danger sm" id="adjSubBtn" type="button">- 차감</button>
+          </div>
+        </div>
+        <div class="table-wrap" id="adjLogList" style="margin-top:8px;"></div>
       </div>
 
       <div class="card">
@@ -438,6 +472,6 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="js/app.js?v=geukya7"></script>
+<script type="module" src="js/app.js?v=geukya8"></script>
 </body>
 </html>

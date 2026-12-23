@@ -54,6 +54,7 @@ let dash = {
   hallOfFame: [],
   settlements: [],
   feedback: [],
+  adjustments: [],
   totals: { unsettledSlates: 0, unsettledAmount: 0, settledSlates: 0, settledAmount: 0, pendingOrders: 0 }
 };
 let activeTab = 'settlement';
@@ -216,8 +217,22 @@ async function loadData() {
   const approvedRevenue = approvedOrders.reduce((a, o) => a + Number(o.price || 0), 0);
   const approvedSlates = approvedOrders.reduce((a, o) => a + Number(o.count || 0), 0);
 
+  /* 수동 정산금 조정 (miyeonsi_settings/global.settlementAdjustments) */
+  const adjustments = (Array.isArray(settings.settlementAdjustments) ? settings.settlementAdjustments : [])
+    .map(a => ({
+      id: String(a.id || ''),
+      type: a.type === 'sub' ? 'sub' : 'add',
+      amount: Math.max(0, Number(a.amount || 0)),
+      reason: String(a.reason || ''),
+      createdAt: Number(a.createdAt || 0),
+      createdBy: String(a.createdBy || '')
+    }))
+    .filter(a => a.id && a.amount > 0)
+    .sort((a, b) => (b.createdAt - a.createdAt));
+
   dash = {
     unitPrice,
+    adjustments,
     stats,
     spendByCat,
     approvedRevenue,
@@ -306,6 +321,8 @@ function renderSettlement() {
     }).join('');
   }
 
+  renderAdjustments();
+
   const listEl = $('djChartList');
   const stats = dash.djStats || [];
   if (!stats.length) { listEl.innerHTML = '<p class="muted">등록된 DJ가 없어요.</p>'; return; }
@@ -376,6 +393,98 @@ function renderSettlement() {
         </tbody>
       </table>
     `;
+  }
+}
+
+/* ---------- 정산금 수동 조정 ---------- */
+function adjustmentSum(list) {
+  return (list || []).reduce((a, x) => a + (x.type === 'sub' ? -x.amount : x.amount), 0);
+}
+function renderAdjustments() {
+  const base = Number(dash.totals?.unsettledAmount || 0);
+  const list = dash.adjustments || [];
+  const manual = adjustmentSum(list);
+  const finalAmt = base + manual;
+  const elBase = $('adjBase'), elMan = $('adjManual'), elFin = $('adjFinal'), elCnt = $('adjCountNote');
+  if (!elBase) return;
+  elBase.textContent = `${fmt(base)}원`;
+  elMan.textContent = `${manual > 0 ? '+' : ''}${fmt(manual)}원`;
+  elMan.className = 'val' + (manual > 0 ? ' pos' : manual < 0 ? ' neg' : '');
+  elCnt.textContent = `추가 ${list.filter(x => x.type === 'add').length}건 · 차감 ${list.filter(x => x.type === 'sub').length}건 · 총 ${list.length}건`;
+  elFin.textContent = `${finalAmt < 0 ? '-' : ''}${fmt(Math.abs(finalAmt))}원`;
+
+  const logEl = $('adjLogList');
+  if (!logEl) return;
+  if (!list.length) {
+    logEl.innerHTML = '<p class="muted" style="margin-top:8px;">아직 수동 조정 내역이 없어요.</p>';
+    return;
+  }
+  logEl.innerHTML = `
+    <table>
+      <thead><tr><th>일시</th><th>구분</th><th class="num">금액</th><th>사유</th><th></th></tr></thead>
+      <tbody>
+        ${list.map(a => `<tr>
+          <td>${esc(fmtTime(a.createdAt))}</td>
+          <td><span class="chip ${a.type === 'add' ? 'adj-type-add' : 'adj-type-sub'}">${a.type === 'add' ? '추가' : '차감'}</span></td>
+          <td class="num ${a.type === 'add' ? 'adj-amt-add' : 'adj-amt-sub'}">${a.type === 'add' ? '+' : '-'}${fmt(a.amount)}원</td>
+          <td>${esc(a.reason || '-')}</td>
+          <td class="num"><button class="btn danger sm" type="button" data-adj-del="${esc(a.id)}">삭제</button></td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+  logEl.querySelectorAll('[data-adj-del]').forEach(btn => {
+    btn.onclick = () => deleteAdjustment(btn.dataset.adjDel);
+  });
+}
+
+async function saveAdjustments(nextList, msg) {
+  /* 기존 관리자 쓰기 허용 문서(miyeonsi_settings/global)만 merge로 갱신 → 규칙 변경 불필요 */
+  await setDoc(doc(db, 'miyeonsi_settings', 'global'), {
+    settlementAdjustments: nextList,
+    updatedAt: Date.now()
+  }, { merge: true });
+  await refresh(false);
+  if (msg) toast(msg);
+}
+
+async function addAdjustment(sign) {
+  const raw = String($('adjAmount').value || '').replace(/[^0-9]/g, '');
+  const amount = Number(raw);
+  const reason = String($('adjReason').value || '').trim();
+  if (!raw || !Number.isFinite(amount) || amount <= 0) { toast('1원 이상의 금액을 숫자로 입력해 주세요.'); return; }
+  if (amount > 1000000000) { toast('1회 조정 금액은 10억원 이하로 입력해 주세요.'); return; }
+  const list = [...(dash.adjustments || [])];
+  const base = Number(dash.totals?.unsettledAmount || 0);
+  const after = base + adjustmentSum(list) + (sign === 'sub' ? -amount : amount);
+  if (amount >= 1000000 && !confirm(`금액이 큽니다: ${sign === 'sub' ? '-' : '+'}${fmt(amount)}원\n사유: ${reason || '(없음)'}\n최종 정산금: ${fmt(after)}원\n계속할까요?`)) return;
+  if (after < 0 && !confirm(`최종 정산금이 음수가 돼요 (${fmt(after)}원).\n그래도 ${sign === 'sub' ? '차감' : '추가'}할까요?`)) return;
+  list.unshift({
+    id: 'adj_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+    type: sign === 'sub' ? 'sub' : 'add',
+    amount,
+    reason: reason.slice(0, 80),
+    createdAt: Date.now(),
+    createdBy: currentUser?.email || ADMIN_EMAIL
+  });
+  try {
+    await saveAdjustments(list, `${sign === 'sub' ? '차감' : '추가'} ${fmt(amount)}원을 반영했어요.`);
+    $('adjAmount').value = '';
+    $('adjReason').value = '';
+  } catch (e) {
+    console.error(e);
+    toast('조정 저장에 실패했어요.');
+  }
+}
+
+async function deleteAdjustment(id) {
+  const list = (dash.adjustments || []).filter(a => a.id !== id);
+  if (list.length === (dash.adjustments || []).length) return;
+  if (!confirm('이 조정 항목을 삭제할까요? 합계가 즉시 다시 계산돼요.')) return;
+  try {
+    await saveAdjustments(list, '조정 항목을 삭제했어요.');
+  } catch (e) {
+    console.error(e);
+    toast('삭제에 실패했어요.');
   }
 }
 
@@ -837,6 +946,9 @@ $('testResetUnlocksBtn').onclick = async () => {
   } catch (e) { console.error(e); toast('초기화에 실패했어요.'); }
 };
 
+$('adjAddBtn').onclick = () => addAdjustment('add');
+$('adjSubBtn').onclick = () => addAdjustment('sub');
+$('adjAmount').addEventListener('input', () => { $('adjAmount').value = $('adjAmount').value.replace(/[^0-9]/g, '').slice(0, 10); });
 $('refreshBtn').onclick = () => refresh(true);
 $('statsRefreshBtn').onclick = () => refresh(true);
 $('feedbackRefreshBtn').onclick = () => refresh(true);
