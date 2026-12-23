@@ -1,6 +1,7 @@
 /* ============================================================
-   EDIT 관리자 · 정산 센터 — 팔레트 : 미연시 (독립 관리자 사이트)
+   팔레트 : 미연시 관리자 · 정산 센터
    Firebase Auth(atelier.select.kr@gmail.com 전용) + Firestore 실시간 DB
+   + 프로토타입 v4: 실시간 실적·플레이 통계 패널 (progress.meta · unlocks 집계)
    ============================================================ */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import {
@@ -11,7 +12,7 @@ import {
   getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, getDocs,
   collection, runTransaction, writeBatch
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { DEFAULT_SETTINGS, DEFAULT_CHARS, SETTLE_UNIT_PRICE, emptyUnlocks } from "./defaults.js";
+import { DEFAULT_SETTINGS, DEFAULT_CHARS, SETTLE_UNIT_PRICE, emptyUnlocks, BRAND, safeTitle, ENDINGS, MBTI_LIST, HARU_MBTI, CARDS, GOODS_THRESHOLDS, GOODS_THRESHOLDS_NOTE, ITEM_PRICES, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB, ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST, PACKS, DLC_ITEMS, VOICE_CLIPS, LIMITED_NOTICE } from "./defaults.js";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -151,8 +152,57 @@ async function loadData() {
   const totalSettled = djStats.reduce((a, d) => a + d.settledSlates, 0);
   const totalSettledAmount = djStats.reduce((a, d) => a + d.settledAmount, 0);
 
+  /* ---------- 실시간 플레이 통계 (progress.meta · unlocks 집계) ---------- */
+  const stats = {
+    userCount: users.length,
+    totalSlatesHeld: users.reduce((a, u) => a + Number(u.slates || 0), 0),
+    totalCoins: 0, endings: {}, endingUsers: 0,
+    cards: 0, cardsByTier: { '노말': 0, '에픽': 0, '레전더리': 0 }, voices: 0, hiddenLines: 0,
+    mbti: {}, mbtiSet: 0, invSave: 0, invQuestion: 0, savesSlots: 0, wishes: 0,
+    applications: [], storyStarted: 0
+  };
+  users.forEach(u => {
+    const p = u.progress || {};
+    const m = p.meta || {};
+    const ul = u.unlocks || {};
+    stats.totalCoins += Number(m.coins || 0);
+    const ends = m.endings || {};
+    Object.keys(ends).forEach(k => { stats.endings[k] = (stats.endings[k] || 0) + 1; });
+    if (Object.keys(ends).length) stats.endingUsers++;
+    Object.keys(ul.gallery || {}).forEach(k => {
+      stats.cards++;
+      const card = CARDS.find(x => x.id === k);
+      if (card && stats.cardsByTier[card.tier] !== undefined) stats.cardsByTier[card.tier]++;
+    });
+    stats.voices += Object.keys(ul.voices || {}).length;
+    stats.hiddenLines += Object.keys(ul.clues || {}).filter(k => k.startsWith('hl_')).length;
+    if (m.mbti) { stats.mbti[m.mbti] = (stats.mbti[m.mbti] || 0) + 1; stats.mbtiSet++; }
+    const inv = m.inv || {};
+    stats.invSave += Number(inv.save || 0);
+    stats.invQuestion += Number(inv.question || 0);
+    stats.savesSlots += Object.keys(m.saves || {}).filter(k => m.saves[k]).length;
+    if (m.djApplication) stats.applications.push({ uid: u.uid, ...m.djApplication });
+    if (p.haru && typeof p.haru === 'object') stats.storyStarted++;
+    stats.wishes += Object.keys(m.dlcWish || {}).filter(k => m.dlcWish[k]).length;
+  });
+  stats.applications.sort((a, b) => (b.at || 0) - (a.at || 0));
+
+  const spendByCat = { route: 0, clue: 0, gallery: 0, voice: 0, total: 0 };
+  logs.forEach(l => {
+    const cat = l.category;
+    if (cat in spendByCat) spendByCat[cat] += Number(l.slates || 0);
+    spendByCat.total += Number(l.slates || 0);
+  });
+  const approvedOrders = orders.filter(o => o.status === 'approved');
+  const approvedRevenue = approvedOrders.reduce((a, o) => a + Number(o.price || 0), 0);
+  const approvedSlates = approvedOrders.reduce((a, o) => a + Number(o.count || 0), 0);
+
   dash = {
     unitPrice,
+    stats,
+    spendByCat,
+    approvedRevenue,
+    approvedSlates,
     userSlates: users.reduce((a, u) => a + Number(u.slates || 0), 0),
     settings,
     chars,
@@ -192,15 +242,17 @@ function renderAll() {
 
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === activeTab));
   $('secSettlement').classList.toggle('active', activeTab === 'settlement');
+  $('secStats').classList.toggle('active', activeTab === 'stats');
   $('secOrders').classList.toggle('active', activeTab === 'orders');
   $('secChars').classList.toggle('active', activeTab === 'chars');
   $('secSettings').classList.toggle('active', activeTab === 'settings');
 
   if (activeTab === 'settlement') renderSettlement();
+  if (activeTab === 'stats') renderStats();
   if (activeTab === 'orders') renderOrders();
   if (activeTab === 'chars') renderChars();
   if (activeTab === 'settings') {
-    $('settingTitle').value = dash.settings?.title || '';
+    $('settingTitle').value = safeTitle(dash.settings?.title || '');
     $('settingBank').value = dash.settings?.bank || '';
     renderUserSelect();
   }
@@ -298,6 +350,100 @@ function renderSettlement() {
         </tbody>
       </table>
     `;
+  }
+}
+
+function renderStats() {
+  const s = dash.stats || {};
+  const price = Number(dash.unitPrice || SETTLE_UNIT_PRICE);
+  const kpi = (lbl, val, sub) => `<div class="kpi"><div class="lbl">${esc(lbl)}</div><div class="val">${val}</div><div class="sub">${esc(sub || '')}</div></div>`;
+  const sk = $('statsKpi');
+  if (sk) sk.innerHTML = [
+    kpi('유저 수', fmt(s.userCount || 0) + '명', `스토리 시작 ${fmt(s.storyStarted || 0)}명`),
+    kpi('승인 충전 매출', fmt(dash.approvedRevenue || 0) + '원', `승인 슬레이트 ${fmt(dash.approvedSlates || 0)}개`),
+    kpi('슬레이트 사용(누적)', fmt(dash.spendByCat?.total || 0) + '개', `환산 ${fmt((dash.spendByCat?.total || 0) * price)}원`),
+    kpi('유저 보유 슬레이트', fmt(s.totalSlatesHeld || 0) + '개', `인게임 코인 합계 ${fmt(s.totalCoins || 0)}개`),
+    kpi('엔딩 해금 유저', fmt(s.endingUsers || 0) + '명', `엔딩 기록 ${fmt(Object.values(s.endings || {}).reduce((a, b) => a + b, 0))}건`),
+    kpi('카드 해금', fmt(s.cards || 0) + '장', `노말 ${s.cardsByTier?.['노말'] || 0} · 에픽 ${s.cardsByTier?.['에픽'] || 0} · 레전더리 ${s.cardsByTier?.['레전더리'] || 0}`),
+    kpi('보이스 · 히든 대사', `${fmt(s.voices || 0)} / ${fmt(s.hiddenLines || 0)}`, '보이스 해금 / 히든 대사 해금'),
+    kpi('입점 신청', fmt((s.applications || []).length) + '건', `MBTI 선택 ${fmt(s.mbtiSet || 0)}명 · DLC 관심 ${fmt(s.wishes || 0)}`)
+  ].join('');
+
+  const up = $('statsUnitPrice'); if (up) up.textContent = fmt(price) + '원';
+  const c = dash.spendByCat || {};
+  const st = $('statsSpendTable');
+  if (st) {
+    const rows = [
+      ['입장 (route)', c.route || 0], ['단서 · 해금 (clue · 히든 대사 / MBTI 변경)', c.clue || 0],
+      ['카드 · 아이템 (gallery)', c.gallery || 0], ['보이스 (voice)', c.voice || 0]
+    ];
+    st.innerHTML = `<table><thead><tr><th>카테고리</th><th class="num">슬레이트</th><th class="num">환산 금액</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td>${esc(r[0])}</td><td class="num">${fmt(r[1])}개</td><td class="num">${fmt(r[1] * price)}원</td></tr>`).join('')}
+      <tr><td><strong>합계</strong></td><td class="num"><strong>${fmt(c.total || 0)}개</strong></td><td class="num"><strong>${fmt((c.total || 0) * price)}원</strong></td></tr>
+      </tbody></table>`;
+  }
+
+  const et = $('statsEndingTable');
+  if (et) {
+    const maxE = Math.max(1, ...ENDINGS.map(e => Number((s.endings || {})[e.id] || 0)));
+    et.innerHTML = `<table><thead><tr><th>유형</th><th>엔딩</th><th class="num">달성</th><th style="width:34%;">분포</th></tr></thead><tbody>
+      ${ENDINGS.map(e => {
+        const n = Number((s.endings || {})[e.id] || 0);
+        return `<tr><td><span class="chip ${e.type === '배드' ? 'rejected' : e.type === '히든' ? 'pending' : 'approved'}">${esc(e.type)}</span></td><td>${esc(e.icon)} ${esc(e.name)}</td><td class="num">${fmt(n)}</td><td><div class="bar-track" style="height:10px;margin:0;"><div class="bar-seg seg-gallery" style="width:${Math.round((n / maxE) * 100)}%"></div></div></td></tr>`;
+      }).join('')}
+      </tbody></table>`;
+  }
+
+  const mb = $('statsMbti');
+  if (mb) {
+    const dist = s.mbti || {};
+    const total = Math.max(1, s.mbtiSet || 0);
+    const keys = MBTI_LIST.filter(k => dist[k]);
+    mb.innerHTML = keys.length ? `<div class="legend" style="margin-top:6px;"><span>하루(${HARU_MBTI}) 기준 — ENFJ·ENFP·ENTP·INFP·INFJ·INTP: 선호(쉬움) · ESTJ·ISTJ·ESFJ·ISFJ: 혐오(어려움)</span></div>` +
+      keys.map(k => `<div style="margin-top:8px;"><div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;"><span>${esc(k)}</span><span>${fmt(dist[k])}명 (${Math.round((dist[k] / total) * 100)}%)</span></div><div class="bar-track" style="height:10px;margin:4px 0 0;"><div class="bar-seg seg-route" style="width:${Math.round((dist[k] / total) * 100)}%"></div></div></div>`).join('')
+      : '<p class="muted" style="margin-top:8px;">아직 MBTI를 선택한 유저가 없어요.</p>';
+    mb.innerHTML += `<p class="muted" style="margin-top:10px;">MBTI 미선택 ${fmt(Math.max(0, (s.userCount || 0) - (s.mbtiSet || 0)))}명 · 변경 규칙: 최대 ${MBTI_CHANGE_MAX}회 · 회당 슬레이트 ${MBTI_CHANGE_COST}개 (프로토타입 예시값)</p>`;
+  }
+
+  const un = $('statsUnlock');
+  if (un) {
+    un.innerHTML = `<table><thead><tr><th>항목</th><th class="num">해금 합계</th></tr></thead><tbody>
+      <tr><td>노말 카드</td><td class="num">${fmt(s.cardsByTier?.['노말'] || 0)}장</td></tr>
+      <tr><td>에픽 카드</td><td class="num">${fmt(s.cardsByTier?.['에픽'] || 0)}장</td></tr>
+      <tr><td>레전더리 카드</td><td class="num">${fmt(s.cardsByTier?.['레전더리'] || 0)}장</td></tr>
+      <tr><td>보이스 클립</td><td class="num">${fmt(s.voices || 0)}개</td></tr>
+      <tr><td>히든 대사</td><td class="num">${fmt(s.hiddenLines || 0)}개</td></tr>
+      <tr><td>보유 세이브 아이템 / 질문권</td><td class="num">${fmt(s.invSave || 0)} / ${fmt(s.invQuestion || 0)}</td></tr>
+      <tr><td>저장된 세이브 슬롯</td><td class="num">${fmt(s.savesSlots || 0)}</td></tr>
+      </tbody></table>`;
+  }
+
+  const ap = $('statsApplications');
+  if (ap) {
+    const list = s.applications || [];
+    ap.innerHTML = list.length ? list.map(a => `<div class="list-item"><div><strong>${esc(a.name)}</strong> · ${esc(a.field || '분야 미입력')} · ${esc(a.contact)}<div class="muted" style="font-size:12px;">${esc(fmtTime(a.at))} · ${esc(a.intro || '')} · uid ${esc(String(a.uid || '').slice(0, 8))}…</div></div><span class="chip pending">접수 (프리뷰)</span></div>`).join('')
+      : '<p class="muted" style="margin-top:8px;">아직 입점 신청이 없어요.</p>';
+  }
+
+  const ex = $('statsExampleValues');
+  if (ex) {
+    const rows = [
+      ['슬레이트 패키지 가격', PACKS.map(p => `${p.count}개 ${fmt(p.price)}원`).join(' · ')],
+      ['보이스 단가', '10초당 슬레이트 1개 (14초=1 · 20초=2 · 30초=3 자동 계산)'],
+      ['세이브 아이템 / 질문권', `슬레이트 ${ITEM_PRICES.save}개 / ${ITEM_PRICES.question}개`],
+      ['MBTI 변경', `최대 ${MBTI_CHANGE_MAX}회 · 회당 슬레이트 ${MBTI_CHANGE_COST}개`],
+      ['출근 알바(인게임 코인)', `${COIN_JOB.seconds}초 동안 초당 ${COIN_JOB.perTick}코인 (강제 과금 없음)`],
+      ['호감도 조건 아이템', `호감도 ${ITEM_AFF_MIN}% 이상 · 인게임 코인 ${ITEM_COIN_COST}개`],
+      ['돈으로 굴복 엔딩', `인게임 코인 ${MONEY_ENDING_COINS}개`],
+      ['랜덤 히든 대사 해금', `슬레이트 ${HIDDEN_LINE_COST}개 · 등장 확률 65%`],
+      ['카드 직접 소장', `노말 ${CARD_UNLOCK_COST['노말']} · 에픽 ${CARD_UNLOCK_COST['에픽']} · 레전더리 ${CARD_UNLOCK_COST['레전더리']} 슬레이트`],
+      ['굿즈샵 커트라인', GOODS_THRESHOLDS_NOTE],
+      ['DLC · 시즌 예시 가격', DLC_ITEMS.map(d => `${d.name} ${d.price}개`).join(' · ')],
+      ['정산 단가', `${fmt(price)}원 / 슬레이트 1개`],
+      ['입점 가입비 · 정산 비율', '미확정 (예시: 가입비 0원 · 정산 70%)'],
+      ['한정 카드 공지', LIMITED_NOTICE.title]
+    ];
+    ex.innerHTML = `<table><thead><tr><th>항목</th><th>프로토타입 예시값 (미확정)</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</tbody></table>`;
   }
 }
 
@@ -440,7 +586,7 @@ $('addCharBtn').onclick = async () => {
   const nc = {
     id: 'dj_' + Date.now(),
     name: `새 DJ ${num}`,
-    role: 'EDIT 크루 · 신입 DJ',
+    role: '가상 크리에이터 · 신입 DJ',
     tag: '신규 멤버',
     entryCost: 1,
     clueCost: 1,
@@ -483,7 +629,7 @@ $('saveSettingsBtn').onclick = async () => {
   try {
     await setDoc(doc(db, 'miyeonsi_settings', 'global'), {
       ...(dash.settings || {}),
-      title: $('settingTitle').value,
+      title: safeTitle($('settingTitle').value),
       bank: $('settingBank').value,
       settleUnitPrice: Number(dash.unitPrice || SETTLE_UNIT_PRICE),
       updatedAt: Date.now()
@@ -519,6 +665,7 @@ $('testResetUnlocksBtn').onclick = async () => {
 };
 
 $('refreshBtn').onclick = () => refresh(true);
+$('statsRefreshBtn').onclick = () => refresh(true);
 $('logoutBtn').onclick = () => signOut(auth);
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => { activeTab = t.dataset.tab; renderAll(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && currentUser) refresh(false); });

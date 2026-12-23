@@ -179,7 +179,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // ===== 팔레트 : 미연시 (EDIT : 너와 나의 편집점) =====
+    // ===== 팔레트 : 미연시 (miyeonsi_* 전용) =====
     // 모든 컬렉션은 miyeonsi_* 네임스페이스로 분리되어 기존 atelier-select / PLAYGROUND 데이터와 충돌하지 않음
     function miyeonsiAdmin() {
       return request.auth != null && (

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>EDIT 관리자 · 정산 센터</title>
+<title>팔레트 : 미연시 관리자 · 정산 센터</title>
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
 <style>
@@ -202,8 +202,8 @@
 <body>
 <div class="login-gate" id="loginGate">
   <div class="login-card">
-    <div class="brand-dot" style="margin: 0 auto 12px;">E</div>
-    <h1>EDIT 관리자 · 정산 센터</h1>
+    <div class="brand-dot" style="margin: 0 auto 12px;">✦</div>
+    <h1>팔레트 : 미연시 관리자 · 정산 센터</h1>
     <p class="muted">업무 계정 <strong>atelier.select.kr@gmail.com</strong>으로만 로그인할 수 있어요.</p>
     <button class="btn primary full" id="googleLoginBtn" style="margin-top: 14px;">Google 계정으로 로그인</button>
     <div class="login-or">또는 이메일로 로그인</div>
@@ -218,8 +218,8 @@
 <div class="app hidden" id="adminApp">
   <header class="topbar">
     <div class="brand">
-      <span class="brand-dot">E</span>
-      <span>EDIT 정산 센터</span>
+      <span class="brand-dot">✦</span>
+      <span>팔레트 : 미연시 · 정산 센터</span>
     </div>
     <div class="row" style="gap:6px;justify-content:flex-end;">
       <span class="muted" id="whoami" style="font-size:12px;"></span>
@@ -230,6 +230,7 @@
 
   <nav class="tabs">
     <button class="tab active" data-tab="settlement">정산</button>
+    <button class="tab" data-tab="stats">통계</button>
     <button class="tab" data-tab="orders">입금 <span class="badge" id="pendingBadge" style="display:none;">0</span></button>
     <button class="tab" data-tab="chars">DJ</button>
     <button class="tab" data-tab="settings">설정</button>
@@ -285,6 +286,45 @@
       </div>
     </section>
 
+    <!-- TAB: STATS (실시간 실적 · 플레이 통계) -->
+    <section class="section" id="secStats">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <h2 style="margin:0;">실시간 실적 · 플레이 통계</h2>
+          <button class="btn sm primary" id="statsRefreshBtn">새로고침</button>
+        </div>
+        <p class="muted" style="margin-top:6px;">Firestore <code>miyeonsi_*</code> 실데이터 기준으로 집계돼요.</p>
+        <div class="kpi-grid" id="statsKpi" style="margin-top:12px;"></div>
+      </div>
+      <div class="card">
+        <h2>슬레이트 사용 · 매출 (카테고리별)</h2>
+        <p class="muted">슬레이트 소모 기록 기준 · 정산 단가 <strong id="statsUnitPrice">1,500원</strong> (프로토타입 예시값)</p>
+        <div class="table-wrap" id="statsSpendTable"></div>
+      </div>
+      <div class="card">
+        <h2>엔딩 해금 분포 (8종)</h2>
+        <div class="table-wrap" id="statsEndingTable"></div>
+      </div>
+      <div class="card">
+        <h2>MBTI 분포 · 상성</h2>
+        <div id="statsMbti"></div>
+      </div>
+      <div class="card">
+        <h2>콘텐츠 해금 현황</h2>
+        <div id="statsUnlock"></div>
+      </div>
+      <div class="card">
+        <h2>DJ 입점 신청 (플랫폼 프리뷰)</h2>
+        <p class="muted">유저 사이트 「입점 안내」 탭에서 접수된 신청이에요. (실제 결제 없음)</p>
+        <div id="statsApplications"></div>
+      </div>
+      <div class="card">
+        <h2>미결정 수치 — 프로토타입 예시값</h2>
+        <p class="muted">아래 수치는 모두 예시값이며 마스터님이 추후 확정하면 코드·UI에서 갱신합니다.</p>
+        <div class="table-wrap" id="statsExampleValues"></div>
+      </div>
+    </section>
+
     <!-- TAB 2: ORDERS -->
     <section class="section" id="secOrders">
       <div class="card">
@@ -306,7 +346,7 @@
           <h2 style="margin:0;">DJ 관리</h2>
           <button class="btn sm primary" id="addCharBtn">+ 새 DJ 추가</button>
         </div>
-        <p class="muted" style="margin-top:6px;">여기서 수정하면 유저용 「EDIT : 너와 나의 편집점」에 바로 반영돼요.</p>
+        <p class="muted" style="margin-top:6px;">여기서 수정하면 유저용 「팔레트 : 미연시」에 바로 반영돼요.</p>
         <div id="charList"></div>
       </div>
     </section>
