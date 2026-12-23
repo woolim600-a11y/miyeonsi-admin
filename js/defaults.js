@@ -53,7 +53,7 @@ export function safeTitle(t) {
   return s;
 }
 
-/* ---------- MBTI 상성 (하루 = ENFP) ---------- */
+/* ---------- MBTI 상성 (극야 = ENFP) ---------- */
 export const MBTI_LIST = ['ISTJ','ISFJ','INFJ','INTJ','ISTP','ISFP','INFP','INTP','ESTP','ESFP','ENFP','ENTP','ESTJ','ESFJ','ENFJ','ENTJ'];
 export const HARU_MBTI = 'ENFP';
 export const MBTI_COMPAT = {
@@ -78,7 +78,7 @@ export const MBTI_COMPAT = {
   ESFP: { tone: '보통', diff: '보통', desc: '보통 상성 · 표준 확률' }
 };
 export function compatOf(mbti) {
-  return MBTI_COMPAT[mbti] || { tone: '미설정', diff: '보통', desc: 'MBTI를 선택하면 하루와의 상성이 판정돼요.' };
+  return MBTI_COMPAT[mbti] || { tone: '미설정', diff: '보통', desc: 'MBTI를 선택하면 극야와의 상성이 판정돼요.' };
 }
 
 /* ---------- 스토리 장면 (v4 데모 시나리오 · 완주 가능) ---------- */
@@ -89,17 +89,17 @@ export const STORY = {
     s1: {
       place: '스튜디오 앞 복도', bg: 'campus', img: 'normal',
       lines: [
-        { who: '하루', text: '어, 딱 맞춰 왔네! 마침 오늘 방송 오프닝 멘트를 고치다가… 네 생각이 나서 문 열어 뒀어.' },
-        { who: '하루', text: '우리 스튜디오 처음이지? 오늘은 밤 10시 주파수 녹음을 같이 해 줄래?' },
+        { who: '극야', text: '어, 딱 맞춰 왔네! 마침 오늘 방송 오프닝 멘트를 고치다가… 네 생각이 나서 문 열어 뒀어.' },
+        { who: '극야', text: '우리 스튜디오 처음이지? 오늘은 밤 10시 주파수 녹음을 같이 해 줄래?' },
         { who: '나', text: '좋아. 그런데 오늘은 무슨 얘기를 하는 거야?' },
-        { who: '하루', text: '음, 내가 좋아하는 것들 소개하기? 아! 한 가지 미리 말해 둘게. 난 복숭아 알레르기가 있어서 간식은 꼭 확인하고 먹어. 잊지 마!' }
+        { who: '극야', text: '음, 내가 좋아하는 것들 소개하기? 아! 한 가지 미리 말해 둘게. 난 복숭아 알레르기가 있어서 간식은 꼭 확인하고 먹어. 잊지 마!' }
       ],
       next: 's2'
     },
     s2: {
       place: '스튜디오 안', bg: 'campus', img: 'normal',
       lines: [
-        { who: '하루', text: '요즘 이 스튜디오 방송 들으면서 제일 먼저 생각나는 사람이 누군지 알아? …흠, 맞혀 볼래?' }
+        { who: '극야', text: '요즘 이 스튜디오 방송 들으면서 제일 먼저 생각나는 사람이 누군지 알아? …흠, 맞혀 볼래?' }
       ],
       choices: [
         { text: '혹시… 나야?', aff: 12, next: 's3' },
@@ -110,8 +110,8 @@ export const STORY = {
     s3: {
       place: '스튜디오 안 · 간식 타임', bg: 'campus', img: 'normal',
       lines: [
-        { who: '하루', text: '자, 여기 간식 샀어. 스튜디오 들어올 때마다 하나씩 나눠 먹는 게 내 룰이야.' },
-        { who: '하루', text: '어때, 하나 골라 볼래? …내가 뭘 못 먹는지 기억하고 있으면 함정은 없을 거야.' }
+        { who: '극야', text: '자, 여기 간식 샀어. 스튜디오 들어올 때마다 하나씩 나눠 먹는 게 내 룰이야.' },
+        { who: '극야', text: '어때, 하나 골라 볼래? …내가 뭘 못 먹는지 기억하고 있으면 함정은 없을 거야.' }
       ],
       memoryCheck: true,
       choices: [
@@ -123,15 +123,15 @@ export const STORY = {
     s4: {
       place: '스튜디오 안', bg: 'campus', img: 'normal',
       lines: [
-        { who: '하루', text: '…그걸 기억해 줬네? 좀 감동했어.' },
-        { who: '하루', text: '그럼 이어서 옥상 올라갈래? 오늘 하늘색이 딱 너랑 어울리는 분홍빛이야.' }
+        { who: '극야', text: '…그걸 기억해 줬네? 좀 감동했어.' },
+        { who: '극야', text: '그럼 이어서 옥상 올라갈래? 오늘 하늘색이 딱 너랑 어울리는 분홍빛이야.' }
       ],
       next: 's5'
     },
     s4_wrong: {
       place: '스튜디오 안 · 기억 체크 실패', bg: 'campus', img: 'sad', failFlash: true,
       lines: [
-        { who: '하루', text: '…아, 미안. 복숭아는 안 된다고 아까 말했잖아…' },
+        { who: '극야', text: '…아, 미안. 복숭아는 안 된다고 아까 말했잖아…' },
         { who: '나레이터', text: '기억 체크 실패! 호감도가 0으로 폭락했어요. (경고)' }
       ],
       next: 's4_wrong_choice'
@@ -139,7 +139,7 @@ export const STORY = {
     s4_wrong_choice: {
       place: '스튜디오 안 · 위기', bg: 'campus', img: 'sad',
       lines: [
-        { who: '하루', text: '오늘은 여기서 정리하고 들어가는 게 좋겠다…' }
+        { who: '극야', text: '오늘은 여기서 정리하고 들어가는 게 좋겠다…' }
       ],
       choices: [
         { text: '[질문권] 지금 사과하고 다시 물어보기', kind: 'rescue', next: 's5' },
@@ -150,7 +150,7 @@ export const STORY = {
     s4_bad: {
       place: '스튜디오 문 앞', bg: 'campus', img: 'sad',
       lines: [
-        { who: '하루', text: '오늘은 여기서 끝. 나중에 연락할게.' },
+        { who: '극야', text: '오늘은 여기서 끝. 나중에 연락할게.' },
         { who: '나레이터', text: '엔딩에 도달했어요.' }
       ],
       ending: 'bad_memory'
@@ -158,7 +158,7 @@ export const STORY = {
     s5: {
       place: '옥상 계단 앞', bg: 'campus', img: 'normal',
       lines: [
-        { who: '하루', text: '옥상 올라가기 전에 뭐 마실래? 난 옥상 티타임 세트가 제일 좋아.' }
+        { who: '극야', text: '옥상 올라가기 전에 뭐 마실래? 난 옥상 티타임 세트가 제일 좋아.' }
       ],
       itemGate: true,
       choices: [
@@ -170,8 +170,8 @@ export const STORY = {
       place: '하늘빛 옥상', bg: 'rooftop', img: 'normal',
       hiddenLine: { id: 'hl_s6', label: '대본 뒷장의 메모', text: '…그 노래, 사실 너랑 단둘이 들으려고 몇 주 전부터 연습해 둔 거야.' },
       lines: [
-        { who: '하루', text: '역시 눈치 빠르네. 잠깐 옥상 올라올래? 하늘 색이 딱 너랑 어울리는 분홍빛이야.' },
-        { who: '하루', text: '여기 앉아 봐. 바람이 딱 좋은 자리야.' }
+        { who: '극야', text: '역시 눈치 빠르네. 잠깐 옥상 올라올래? 하늘 색이 딱 너랑 어울리는 분홍빛이야.' },
+        { who: '극야', text: '여기 앉아 봐. 바람이 딱 좋은 자리야.' }
       ],
       next: 's7'
     },
@@ -179,7 +179,7 @@ export const STORY = {
       place: '하늘빛 옥상 · 노을', bg: 'rooftop', img: 'normal',
       hiddenLine: { id: 'hl_s7', label: '노을빛 헤드폰', text: '이 헤드폰 한쪽, 빌려줄까? 너랑 같이 들으면 좋을 것 같아서.' },
       lines: [
-        { who: '하루', text: '내 방송, 오늘 무슨 말로 끝맺을지 아직 안 정했어. 네가 정해 줄래?' }
+        { who: '극야', text: '내 방송, 오늘 무슨 말로 끝맺을지 아직 안 정했어. 네가 정해 줄래?' }
       ],
       choices: [
         { text: '「오늘도 수고했어」 — 편안하게', aff: 10, next: 's8' },
@@ -190,18 +190,18 @@ export const STORY = {
     s8: {
       place: '옥상 · 갈등', bg: 'rooftop', img: 'normal',
       lines: [
-        { who: '하루', text: '…근데 오늘 네가 스튜디오 녹음 파일을 실수로 지웠다는 얘기, 진짜야?' }
+        { who: '극야', text: '…근데 오늘 네가 스튜디오 녹음 파일을 실수로 지웠다는 얘기, 진짜야?' }
       ],
       choices: [
         { text: '미안, 내가 실수했어. 다시 녹음하자.', aff: 10, next: 's9' },
         { text: '별거 아니잖아.', aff: -15, next: 's9' },
-        { text: '하루가 백업해 줬어야지.', aff: -20, next: 's9' }
+        { text: '극야가 백업해 줬어야지.', aff: -20, next: 's9' }
       ]
     },
     s9: {
       place: '옥상 · 배드엔딩 직전', bg: 'rooftop', img: 'sad',
       lines: [
-        { who: '하루', text: '…오늘은 이쯤에서 끝내자. 나 좀 정리해야겠어.' }
+        { who: '극야', text: '…오늘은 이쯤에서 끝내자. 나 좀 정리해야겠어.' }
       ],
       badEdge: true,
       choices: [
@@ -213,12 +213,12 @@ export const STORY = {
     s10: {
       place: '옥상 · 마지막 선택', bg: 'rooftop', img: 'normal',
       lines: [
-        { who: '하루', text: '…고마워, 오늘 진심으로 얘기해 줘서. 마지막으로 하나만 물어볼게. 오늘 이 시간, 어떻게 기억하고 싶어?' }
+        { who: '극야', text: '…고마워, 오늘 진심으로 얘기해 줘서. 마지막으로 하나만 물어볼게. 오늘 이 시간, 어떻게 기억하고 싶어?' }
       ],
       final: true,
       choices: [
         { text: '「진심이야. 나랑 사귀어 줄래?」', kind: 'confess' },
-        { text: '[질문권] 「하루가 원하는 끝맺음이 뭐야?」', kind: 'questionFinal' },
+        { text: '[질문권] 「극야가 원하는 끝맺음이 뭐야?」', kind: 'questionFinal' },
         { text: '[코인 100] 「이거 줄 테니 나랑 사귀자」', kind: 'money' },
         { text: '「좋은 선후배로 남자」', kind: 'friend' }
       ]
@@ -242,18 +242,18 @@ export function endingById(id) { return ENDINGS.find(e => e.id === id) || null; 
 
 /* ---------- 일러스트 등급 카드 컬렉션 (노말 5 · 에픽 4 · 레전더리 3) ---------- */
 export const CARDS = [
-  { id: 'n1', tier: '노말', name: '첫 만남', src: 'assets/dj-haru-normal.png', fx: 'fx-clear', hint: '스토리에 처음 입장하면 자동 해금' },
-  { id: 'n2', tier: '노말', name: '복도의 아침', src: 'assets/dj-haru-normal.png', fx: 'fx-morning', hint: '기억 체크(복숭아)를 성공하면' },
-  { id: 'n3', tier: '노말', name: '티타임 브레이크', src: 'assets/dj-haru-normal.png', fx: 'fx-peach', hint: '호감도 30%↑ 특수 아이템을 건네면' },
-  { id: 'n4', tier: '노말', name: '비밀 메모', src: 'assets/dj-haru-normal.png', fx: 'fx-violet', hint: '랜덤 히든 대사를 해금하면' },
-  { id: 'n5', tier: '노말', name: '흐린 날의 스튜디오', src: 'assets/dj-haru-normal.png', fx: 'fx-rain', hint: '배드엔딩 직전 장면까지 가면' },
-  { id: 'e1', tier: '에픽', name: '노을빛 헤드폰', src: 'assets/dj-haru-secret.png', fx: 'fx-dusk', hint: '히든 대사 해금 · 또는 엔딩 확률 획득' },
-  { id: 'e2', tier: '에픽', name: '밤 10시 주파수', src: 'assets/dj-haru-secret.png', fx: 'fx-night', hint: '엔딩 확률 획득' },
-  { id: 'e3', tier: '에픽', name: '약속의 옥상', src: 'assets/dj-haru-secret.png', fx: 'fx-rose', hint: '노말 엔딩 도달 시' },
-  { id: 'e4', tier: '에픽', name: '빗소리 스튜디오', src: 'assets/dj-haru-secret.png', fx: 'fx-cyan', hint: '엔딩 확률 획득 · 어려운 상성일 때 확률 ↑' },
-  { id: 'l1', tier: '레전더리', name: '주파수 너머', src: 'assets/dj-haru-secret.png', fx: 'fx-gold', hint: '호감도 MAX 엔딩 도달' },
-  { id: 'l2', tier: '레전더리', name: '비밀 주파수 · 히든', src: 'assets/dj-haru-secret.png', fx: 'fx-aurora', hint: '히든 엔딩 도달' },
-  { id: 'l3', tier: '레전더리', name: '한정 · 겨울 스튜디오', src: 'assets/dj-haru-secret.png', fx: 'fx-winter', hint: '한정 공지 기간 · 어려운 상성 성공 보상 확률 ↑' }
+  { id: 'n1', tier: '노말', name: '첫 만남', src: 'assets/dj-haru-normal.png?v=geukya1', fx: 'fx-clear', hint: '스토리에 처음 입장하면 자동 해금' },
+  { id: 'n2', tier: '노말', name: '복도의 아침', src: 'assets/dj-haru-normal.png?v=geukya1', fx: 'fx-morning', hint: '기억 체크(복숭아)를 성공하면' },
+  { id: 'n3', tier: '노말', name: '티타임 브레이크', src: 'assets/dj-haru-normal.png?v=geukya1', fx: 'fx-peach', hint: '호감도 30%↑ 특수 아이템을 건네면' },
+  { id: 'n4', tier: '노말', name: '비밀 메모', src: 'assets/dj-haru-normal.png?v=geukya1', fx: 'fx-violet', hint: '랜덤 히든 대사를 해금하면' },
+  { id: 'n5', tier: '노말', name: '흐린 날의 스튜디오', src: 'assets/dj-haru-normal.png?v=geukya1', fx: 'fx-rain', hint: '배드엔딩 직전 장면까지 가면' },
+  { id: 'e1', tier: '에픽', name: '노을빛 헤드폰', src: 'assets/dj-haru-secret.png?v=geukya1', fx: 'fx-dusk', hint: '히든 대사 해금 · 또는 엔딩 확률 획득' },
+  { id: 'e2', tier: '에픽', name: '밤 10시 주파수', src: 'assets/dj-haru-secret.png?v=geukya1', fx: 'fx-night', hint: '엔딩 확률 획득' },
+  { id: 'e3', tier: '에픽', name: '약속의 옥상', src: 'assets/dj-haru-secret.png?v=geukya1', fx: 'fx-rose', hint: '노말 엔딩 도달 시' },
+  { id: 'e4', tier: '에픽', name: '빗소리 스튜디오', src: 'assets/dj-haru-secret.png?v=geukya1', fx: 'fx-cyan', hint: '엔딩 확률 획득 · 어려운 상성일 때 확률 ↑' },
+  { id: 'l1', tier: '레전더리', name: '주파수 너머', src: 'assets/dj-haru-secret.png?v=geukya1', fx: 'fx-gold', hint: '호감도 MAX 엔딩 도달' },
+  { id: 'l2', tier: '레전더리', name: '비밀 주파수 · 히든', src: 'assets/dj-haru-secret.png?v=geukya1', fx: 'fx-aurora', hint: '히든 엔딩 도달' },
+  { id: 'l3', tier: '레전더리', name: '한정 · 겨울 스튜디오', src: 'assets/dj-haru-secret.png?v=geukya1', fx: 'fx-winter', hint: '한정 공지 기간 · 어려운 상성 성공 보상 확률 ↑' }
 ];
 export const CARD_TIERS = ['노말', '에픽', '레전더리'];
 export function cardById(id) { return CARDS.find(c => c.id === id) || null; }
@@ -276,7 +276,7 @@ export const VOICE_CLIPS = [
 export const GOODS_ITEMS = [
   { id: 'g_uniform_card', name: '봄 교복 포토카드', sub: '봄 시즌 클리어 연동 · 커트라인 달성 시 구매 가능', icon: '🌸' },
   { id: 'g_maple', name: '가을 한복 + 단풍잎 책갈피', sub: '가을 시즌 클리어 연동 · 커트라인 달성 시 구매 가능', icon: '🍁' },
-  { id: 'g_acrylic', name: 'DJ 하루 아크릴 스탠드', sub: '상시 굿즈 · 커트라인 달성 시 구매 가능', icon: '🎤' },
+  { id: 'g_acrylic', name: 'DJ 극야 아크릴 스탠드', sub: '상시 굿즈 · 커트라인 달성 시 구매 가능', icon: '🎤' },
   { id: 'g_voice_usb', name: '비공개 보이스 패키지', sub: '상시 굿즈 · 커트라인 달성 시 구매 가능', icon: '🎧' }
 ];
 
@@ -293,7 +293,7 @@ export const DLC_ITEMS = [
 export const DEFAULT_CHARS = [
   {
     id: 'haru',
-    name: '하루',
+    name: '극야',
     mbti: HARU_MBTI,
     role: '2학년 스튜디오 · 밤 10시 DJ',
     tag: '가상 샘플 DJ',
@@ -301,21 +301,21 @@ export const DEFAULT_CHARS = [
     clueCost: 1,
     description: '조용한 방과 후 스튜디오에서 혼자 멘트를 적다 네가 오면 금방 웃어 버리는 다정한 선배 느낌의 DJ.',
     quote: '오늘 복도에서 너랑 눈 마주친 순간부터, 멘트 첫 줄을 못 적겠더라.',
-    avatar: 'assets/dj-haru-normal.png',
+    avatar: 'assets/dj-haru-normal.png?v=geukya1',
     normalBg: 'assets/bg-campus.png',
     rooftopBg: 'assets/bg-rooftop.png',
     clueText: '단서: 스튜디오 대본 맨 뒷장에 연필로 적힌 「방과 후 옥상, 네가 오면 트는 노래」 메모.',
     gallery: [
-      { id: 'n1', title: '첫 만남', src: 'assets/dj-haru-normal.png', cost: 1, desc: '기본 공개 프로필 컷' },
-      { id: 'e1', title: '노을빛 헤드폰', src: 'assets/dj-haru-secret.png', cost: 2, desc: '에픽 시크릿 CG' }
+      { id: 'n1', title: '첫 만남', src: 'assets/dj-haru-normal.png?v=geukya1', cost: 1, desc: '기본 공개 프로필 컷' },
+      { id: 'e1', title: '노을빛 헤드폰', src: 'assets/dj-haru-secret.png?v=geukya1', cost: 2, desc: '에픽 시크릿 CG' }
     ],
     voices: [
       { id: 'haru_v1', title: '방과 후 첫 멘트', seconds: 12, src: 'assets/voice-short.mp3' },
       { id: 'haru_v2', title: '밤 10시 비밀 주파수', seconds: 25, src: 'assets/voice-long.mp3' }
     ],
     scenes: [
-      { bg: 'normal', place: '스튜디오 앞 복도', speaker: '하루', text: '어, 딱 맞춰 왔네! 마침 오늘 오프닝 멘트를 고치다가 네 생각이 났어.' },
-      { bg: 'rooftop', place: '하늘빛 옥상', speaker: '하루', text: '오늘 이 순간, 편집하지 말고 그대로 남겨 두자.', isEnd: true }
+      { bg: 'normal', place: '스튜디오 앞 복도', speaker: '극야', text: '어, 딱 맞춰 왔네! 마침 오늘 오프닝 멘트를 고치다가 네 생각이 났어.' },
+      { bg: 'rooftop', place: '하늘빛 옥상', speaker: '극야', text: '오늘 이 순간, 편집하지 말고 그대로 남겨 두자.', isEnd: true }
     ],
     sortOrder: 1
   }

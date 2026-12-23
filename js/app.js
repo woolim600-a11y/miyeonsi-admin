@@ -399,7 +399,7 @@ function renderStats() {
     const dist = s.mbti || {};
     const total = Math.max(1, s.mbtiSet || 0);
     const keys = MBTI_LIST.filter(k => dist[k]);
-    mb.innerHTML = keys.length ? `<div class="legend" style="margin-top:6px;"><span>하루(${HARU_MBTI}) 기준 — ENFJ·ENFP·ENTP·INFP·INFJ·INTP: 선호(쉬움) · ESTJ·ISTJ·ESFJ·ISFJ: 혐오(어려움)</span></div>` +
+    mb.innerHTML = keys.length ? `<div class="legend" style="margin-top:6px;"><span>극야(${HARU_MBTI}) 기준 — ENFJ·ENFP·ENTP·INFP·INFJ·INTP: 선호(쉬움) · ESTJ·ISTJ·ESFJ·ISFJ: 혐오(어려움)</span></div>` +
       keys.map(k => `<div style="margin-top:8px;"><div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;"><span>${esc(k)}</span><span>${fmt(dist[k])}명 (${Math.round((dist[k] / total) * 100)}%)</span></div><div class="bar-track" style="height:10px;margin:4px 0 0;"><div class="bar-seg seg-route" style="width:${Math.round((dist[k] / total) * 100)}%"></div></div></div>`).join('')
       : '<p class="muted" style="margin-top:8px;">아직 MBTI를 선택한 유저가 없어요.</p>';
     mb.innerHTML += `<p class="muted" style="margin-top:10px;">MBTI 미선택 ${fmt(Math.max(0, (s.userCount || 0) - (s.mbtiSet || 0)))}명 · 변경 규칙: 최대 ${MBTI_CHANGE_MAX}회 · 회당 슬레이트 ${MBTI_CHANGE_COST}개 (프로토타입 예시값)</p>`;

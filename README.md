@@ -11,7 +11,7 @@
 miyeonsi-admin/
 ├── index.html        # 관리자 UI (정산·차트 / 입금 승인 / DJ 관리 / 설정 + 로그인 게이트)
 ├── js/app.js         # Firebase Auth 로그인 + Firestore 집계·승인·정산
-├── js/defaults.js    # 샘플 DJ(하루)·기본 설정 시드 데이터
+├── js/defaults.js    # 샘플 DJ(극야)·기본 설정 시드 데이터
 ├── robots.txt · vercel.json (noindex · no-store)
 ```
 
