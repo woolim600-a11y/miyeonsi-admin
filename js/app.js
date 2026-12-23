@@ -53,6 +53,7 @@ let dash = {
   djStats: [],
   hallOfFame: [],
   settlements: [],
+  feedback: [],
   totals: { unsettledSlates: 0, unsettledAmount: 0, settledSlates: 0, settledAmount: 0, pendingOrders: 0 }
 };
 let activeTab = 'settlement';
@@ -72,13 +73,14 @@ function toast(msg) {
 
 /* ---------- 데이터 로드 + 집계 ---------- */
 async function loadData() {
-  const [setSnap, charsSnap, logsSnap, settleSnap, ordersSnap, usersSnap] = await Promise.all([
+  const [setSnap, charsSnap, logsSnap, settleSnap, ordersSnap, usersSnap, feedbackSnap] = await Promise.all([
     getDoc(doc(db, 'miyeonsi_settings', 'global')),
     getDocs(collection(db, 'miyeonsi_chars')),
     getDocs(collection(db, 'miyeonsi_spend_logs')),
     getDocs(collection(db, 'miyeonsi_settlements')),
     getDocs(collection(db, 'miyeonsi_orders')),
-    getDocs(collection(db, 'miyeonsi_users'))
+    getDocs(collection(db, 'miyeonsi_users')),
+    getDocs(collection(db, 'miyeonsi_feedback'))
   ]);
 
   const settings = setSnap.exists() ? { ...DEFAULT_SETTINGS, ...setSnap.data() } : { ...DEFAULT_SETTINGS };
@@ -92,6 +94,23 @@ async function loadData() {
     .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   const users = usersSnap.docs.map(d => ({ ...d.data(), uid: d.id }))
     .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const feedback = feedbackSnap.docs.map(d => {
+    const v = d.data() || {};
+    return {
+      id: d.id,
+      type: String(v.type || '자유 의견'),
+      status: String(v.status || '접수'),
+      author: String(v.author || '익명 테스터'),
+      uid: String(v.uid || ''),
+      sceneRef: String(v.sceneRef || ''),
+      title: String(v.title || ''),
+      body: String(v.body || ''),
+      adminReply: String(v.adminReply || ''),
+      createdAt: Number(v.createdAt || 0),
+      updatedAt: Number(v.updatedAt || 0),
+      userAgent: String(v.userAgent || '')
+    };
+  }).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
   /* 미정산 집계 */
   const unsettledMap = {};
@@ -208,6 +227,7 @@ async function loadData() {
     chars,
     orders,
     users,
+    feedback,
     logs,
     djStats,
     hallOfFame,
@@ -240,16 +260,22 @@ function renderAll() {
   badge.style.display = pCount > 0 ? 'inline-block' : 'none';
   badge.textContent = pCount;
 
+  const fbUnhandled = (dash.feedback || []).filter(f => f.status !== '수정 완료').length;
+  const fbBadge = $('feedbackBadge');
+  if (fbBadge) { fbBadge.style.display = fbUnhandled > 0 ? 'inline-block' : 'none'; fbBadge.textContent = fbUnhandled; }
+
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === activeTab));
   $('secSettlement').classList.toggle('active', activeTab === 'settlement');
   $('secStats').classList.toggle('active', activeTab === 'stats');
   $('secOrders').classList.toggle('active', activeTab === 'orders');
+  $('secFeedback').classList.toggle('active', activeTab === 'feedback');
   $('secChars').classList.toggle('active', activeTab === 'chars');
   $('secSettings').classList.toggle('active', activeTab === 'settings');
 
   if (activeTab === 'settlement') renderSettlement();
   if (activeTab === 'stats') renderStats();
   if (activeTab === 'orders') renderOrders();
+  if (activeTab === 'feedback') renderFeedback();
   if (activeTab === 'chars') renderChars();
   if (activeTab === 'settings') {
     $('settingTitle').value = safeTitle(dash.settings?.title || '');
@@ -474,6 +500,153 @@ function renderOrders() {
   });
 }
 
+/* ---------- 오류 제보 · 게시판 (miyeonsi_feedback 관리) ---------- */
+const FB_ADMIN_TYPES = ['전체', '오타·대사 오류', '버그·작동 오류', '이미지·소리', '아이디어·건의', '자유 의견'];
+const FB_ADMIN_STATUSES = ['전체', '접수', '확인 중', '수정 완료'];
+const FB_ADMIN_STATUS_OPTS = ['접수', '확인 중', '수정 완료'];
+const FB_TYPE_KEY = { '오타·대사 오류': 'typo', '버그·작동 오류': 'bug', '이미지·소리': 'media', '아이디어·건의': 'idea', '자유 의견': 'free' };
+const FB_ST_KEY = { '접수': 1, '확인 중': 2, '수정 완료': 3 };
+let fbAdminType = '전체';
+let fbAdminStatus = '전체';
+
+function fbTypeKey(t) { return FB_TYPE_KEY[t] || 'free'; }
+function fbStKey(s) { return FB_ST_KEY[s] || 1; }
+
+function renderFeedback() {
+  const all = dash.feedback || [];
+  const unhandled = all.filter(f => f.status !== '수정 완료');
+  const done = all.filter(f => f.status === '수정 완료').length;
+  const received = all.filter(f => f.status === '접수').length;
+  const checking = all.filter(f => f.status === '확인 중').length;
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+  const today = all.filter(f => f.createdAt >= d0.getTime()).length;
+
+  $('feedbackKpi').innerHTML = `
+    <div class="kpi"><div class="lbl">전체 제보</div><div class="val">${fmt(all.length)}건</div><div class="sub">오늘 접수 ${fmt(today)}건</div></div>
+    <div class="kpi"><div class="lbl">미처리 (접수 + 확인 중)</div><div class="val gold">${fmt(unhandled.length)}건</div><div class="sub">접수 ${fmt(received)} · 확인 중 ${fmt(checking)}</div></div>
+    <div class="kpi"><div class="lbl">수정 완료</div><div class="val ok">${fmt(done)}건</div><div class="sub">답변 등록 ${fmt(all.filter(f => f.adminReply).length)}건</div></div>`;
+
+  const tf = $('feedbackTypeFilter');
+  tf.innerHTML = '';
+  FB_ADMIN_TYPES.forEach(t => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'fb-chip' + (fbAdminType === t ? ' active' : '');
+    b.textContent = t;
+    b.onclick = () => { fbAdminType = t; renderFeedback(); };
+    tf.appendChild(b);
+  });
+  const sf = $('feedbackStatusFilter');
+  sf.innerHTML = '';
+  FB_ADMIN_STATUSES.forEach(s => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'fb-chip' + (fbAdminStatus === s ? ' active' : '');
+    b.textContent = s;
+    b.onclick = () => { fbAdminStatus = s; renderFeedback(); };
+    sf.appendChild(b);
+  });
+
+  const list = all.filter(f => (fbAdminType === '전체' || f.type === fbAdminType) && (fbAdminStatus === '전체' || f.status === fbAdminStatus));
+  $('feedbackFilterCount').textContent = `표시 ${fmt(list.length)}건 / 전체 ${fmt(all.length)}건`;
+
+  const el = $('feedbackList');
+  if (!all.length) { el.innerHTML = '<p class="fb-empty">아직 접수된 제보가 없어요. 유저 사이트 「제보 · 게시판」에서 글이 올라오면 여기에 나타나요.</p>'; return; }
+  if (!list.length) { el.innerHTML = '<p class="fb-empty">이 필터에 해당하는 제보가 없어요.</p>'; return; }
+  el.innerHTML = '';
+  list.forEach(it => el.appendChild(buildFeedbackAdminItem(it)));
+}
+
+function buildFeedbackAdminItem(it) {
+  const div = document.createElement('div');
+  div.className = 'fb-item' + (it.status !== '수정 완료' ? ' unhandled' : '');
+  div.dataset.fbId = it.id;
+  div.innerHTML = `
+    <div class="fb-item-head">
+      <span class="fb-type-chip fb-t-${fbTypeKey(it.type)}">${esc(it.type)}</span>
+      <span class="fb-st fb-st-${fbStKey(it.status)}">${esc(it.status)}</span>
+      ${it.adminReply ? '<span class="fb-gold-note">💬 답변 등록됨</span>' : ''}
+    </div>
+    <div class="fb-item-title">${esc(it.title)}</div>
+    <div class="fb-item-meta">
+      <span>✍ ${esc(it.author)}</span>
+      ${it.sceneRef ? `<span>🎬 ${esc(it.sceneRef)}</span>` : ''}
+      <span>🕘 ${esc(fmtTime(it.createdAt))}</span>
+      <span>· uid ${esc(it.uid ? it.uid.slice(0, 8) + '…' : '-')}</span>
+      ${it.userAgent ? `<span>· ${esc(it.userAgent)}</span>` : ''}
+    </div>
+    <div class="fb-item-body">${esc(it.body)}</div>
+    <div class="fb-item-actions">
+      <label class="fb-fl" for="fbSt-${esc(it.id)}">상태 변경</label>
+      <select class="fb-select" id="fbSt-${esc(it.id)}" data-fb-status-sel>
+        ${FB_ADMIN_STATUS_OPTS.map(s => `<option value="${esc(s)}" ${s === it.status ? 'selected' : ''}>${esc(s)}</option>`).join('')}
+      </select>
+      <button class="btn sm danger" data-fb-del>삭제</button>
+    </div>
+    <div class="fb-reply-area">
+      <div class="field" style="margin:0;">
+        <label for="fbRe-${esc(it.id)}">관리자 답변 (유저 게시글 상세에 실시간 표시)</label>
+        <textarea id="fbRe-${esc(it.id)}" maxlength="2000" placeholder="예: 제보 감사합니다! 다음 업데이트에서 수정했어요."></textarea>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <button class="btn sm primary" data-fb-reply-save>답변 저장</button>
+        <span class="muted" data-fb-saved style="font-size:11.5px;"></span>
+      </div>
+    </div>`;
+
+  const sel = div.querySelector('[data-fb-status-sel]');
+  sel.onchange = async () => {
+    const next = sel.value;
+    sel.disabled = true;
+    try {
+      await updateDoc(doc(db, 'miyeonsi_feedback', it.id), { status: next, updatedAt: Date.now() });
+      await refresh(false);
+      toast(`상태를 「${next}」로 바꿨어요.`);
+    } catch (e) {
+      console.error(e);
+      toast('상태 변경에 실패했어요.');
+      sel.disabled = false;
+      await refresh(false);
+    }
+  };
+
+  const ta = div.querySelector('textarea');
+  ta.value = it.adminReply || '';
+  const note = div.querySelector('[data-fb-saved]');
+  if (note) note.textContent = it.adminReply ? `마지막 변경 ${fmtTime(it.updatedAt)}` : '아직 답변 없음';
+
+  div.querySelector('[data-fb-reply-save]').onclick = async () => {
+    const text = ta.value.trim();
+    if (!text && !confirm('답변을 비워 둘까요? 유저 게시글에서 답변이 사라져요.')) return;
+    if (text.length > 2000) { toast('답변은 2,000자까지 쓸 수 있어요.'); return; }
+    const btn = div.querySelector('[data-fb-reply-save]');
+    btn.disabled = true;
+    try {
+      await updateDoc(doc(db, 'miyeonsi_feedback', it.id), { adminReply: text, updatedAt: Date.now() });
+      await refresh(false);
+      toast(text ? '답변을 저장했어요 — 유저 게시글에 바로 보여요.' : '답변을 비웠어요.');
+    } catch (e) {
+      console.error(e);
+      btn.disabled = false;
+      toast('답변 저장에 실패했어요.');
+    }
+  };
+
+  div.querySelector('[data-fb-del]').onclick = async () => {
+    if (!confirm(`이 제보를 삭제할까요?\n\n「${it.title}」\n삭제 후에는 되돌릴 수 없어요.`)) return;
+    try {
+      await deleteDoc(doc(db, 'miyeonsi_feedback', it.id));
+      await refresh(false);
+      toast('제보를 삭제했어요.');
+    } catch (e) {
+      console.error(e);
+      toast('삭제에 실패했어요.');
+    }
+  };
+
+  return div;
+}
+
 function renderUserSelect() {
   const sel = $('testUserSelect');
   if (!sel) return;
@@ -666,6 +839,7 @@ $('testResetUnlocksBtn').onclick = async () => {
 
 $('refreshBtn').onclick = () => refresh(true);
 $('statsRefreshBtn').onclick = () => refresh(true);
+$('feedbackRefreshBtn').onclick = () => refresh(true);
 $('logoutBtn').onclick = () => signOut(auth);
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => { activeTab = t.dataset.tab; renderAll(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && currentUser) refresh(false); });

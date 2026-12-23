@@ -297,5 +297,33 @@ service cloud.firestore {
         && request.resource.data.createdAt > 1766000000000 && request.resource.data.createdAt < 2500000000000;
       allow update, delete: if miyeonsiAdmin();
     }
+
+    // 오류 제보 · 건의 게시판 (로그인한 유저 누구나 작성 · 누구나 읽기 · 상태/답변 변경과 삭제는 관리자만)
+    function miyeonsiFeedbackTypeOk(v) {
+      return v in ['오타·대사 오류','버그·작동 오류','이미지·소리','아이디어·건의','자유 의견'];
+    }
+    match /miyeonsi_feedback/{feedbackId} {
+      allow read: if true;
+      allow create: if miyeonsiSignedIn()
+        && request.resource.data.keys().hasOnly(['type','status','author','uid','sceneRef','title','body','adminReply','createdAt','updatedAt','userAgent'])
+        && request.resource.data.keys().hasAll(['type','status','author','uid','sceneRef','title','body','adminReply','createdAt','updatedAt','userAgent'])
+        && request.resource.data.type is string && miyeonsiFeedbackTypeOk(request.resource.data.type)
+        && request.resource.data.status == '접수'
+        && request.resource.data.author is string && request.resource.data.author.size() >= 1 && request.resource.data.author.size() <= 20
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.sceneRef is string && request.resource.data.sceneRef.size() <= 120
+        && request.resource.data.title is string && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 80
+        && request.resource.data.body is string && request.resource.data.body.size() >= 1 && request.resource.data.body.size() <= 2000
+        && request.resource.data.adminReply == ''
+        && request.resource.data.createdAt is int && request.resource.data.createdAt > 1766000000000 && request.resource.data.createdAt < 2500000000000
+        && request.resource.data.updatedAt is int && request.resource.data.updatedAt == request.resource.data.createdAt
+        && request.resource.data.userAgent is string && request.resource.data.userAgent.size() <= 200;
+      allow update: if miyeonsiAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','adminReply','updatedAt'])
+        && request.resource.data.status is string && request.resource.data.status in ['접수','확인 중','수정 완료']
+        && request.resource.data.adminReply is string && request.resource.data.adminReply.size() <= 2000
+        && request.resource.data.updatedAt is int;
+      allow delete: if miyeonsiAdmin();
+    }
   }
 }
