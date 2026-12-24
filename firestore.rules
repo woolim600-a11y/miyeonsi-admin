@@ -58,6 +58,29 @@ service cloud.firestore {
     match /team_mailbox_messages/{messageId} {
       allow read, write: if true;
     }
+    match /team_mailbox_files/{fileId} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(['name', 'size', 'mime', 'chunks', 'chunkRawBytes', 'sha256', 'storage', 'createdAt'])
+        && request.resource.data.keys().hasAll(['name', 'size', 'mime', 'chunks', 'chunkRawBytes', 'sha256', 'storage', 'createdAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 512
+        && request.resource.data.size is int && request.resource.data.size >= 0 && request.resource.data.size <= 26214400
+        && request.resource.data.mime is string && request.resource.data.mime.size() <= 200
+        && request.resource.data.chunks is int && request.resource.data.chunks >= 1 && request.resource.data.chunks <= 40
+        && request.resource.data.chunkRawBytes is int && request.resource.data.chunkRawBytes >= 1 && request.resource.data.chunkRawBytes <= 716800
+        && request.resource.data.sha256 is string && request.resource.data.sha256.size() <= 64
+        && request.resource.data.storage == 'firestore-chunked'
+        && request.resource.data.createdAt is int && request.resource.data.createdAt > 1766000000000 && request.resource.data.createdAt < 2500000000000;
+    }
+    match /team_mailbox_chunks/{chunkId} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(['fileId', 'idx', 'size', 'data', 'createdAt'])
+        && request.resource.data.keys().hasAll(['fileId', 'idx', 'size', 'data', 'createdAt'])
+        && request.resource.data.fileId is string && request.resource.data.fileId.size() >= 1 && request.resource.data.fileId.size() <= 64
+        && request.resource.data.idx is int && request.resource.data.idx >= 0 && request.resource.data.idx <= 39
+        && request.resource.data.size is int && request.resource.data.size >= 0 && request.resource.data.size <= 716800
+        && request.resource.data.data is string && request.resource.data.data.size() <= 1048576
+        && request.resource.data.createdAt is int && request.resource.data.createdAt > 1766000000000 && request.resource.data.createdAt < 2500000000000;
+    }
     match /akashic_tasks/{taskId} {
       allow read, write: if true;
     }
