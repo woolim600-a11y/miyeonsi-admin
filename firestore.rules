@@ -81,6 +81,10 @@ service cloud.firestore {
         && request.resource.data.data is string && request.resource.data.data.size() <= 1048576
         && request.resource.data.createdAt is int && request.resource.data.createdAt > 1766000000000 && request.resource.data.createdAt < 2500000000000;
     }
+    // ===== EDIT 팀 실시간 오픈채팅 (team_openchat_messages 전용 · 2026-12-25 추가) =====
+    match /team_openchat_messages/{messageId} {
+      allow read, write: if true;
+    }
     match /akashic_tasks/{taskId} {
       allow read, write: if true;
     }
